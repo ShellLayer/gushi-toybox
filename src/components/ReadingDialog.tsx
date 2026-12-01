@@ -110,7 +110,13 @@ export function ReadingDialog({ initialPoem, onClose }: ReadingDialogProps) {
           <a target="_blank" rel="noopener noreferrer" href={poem.readingUrl}
             onClick={() => { stop(); setResumeAt(null); }}>央广网原录音<ArrowUpRight size={14} /></a>
         </div>
-        {failed && <p className="reading-status" role="status">教材录音暂时无法播放，可再点一次或打开央广网原录音。</p>}
+        {failed && <p className="reading-status" role="status">
+          教材录音暂时无法播放。可再点一次，或
+          <a target="_blank" rel="noopener noreferrer"
+            href={`https://szyb.smartedu.cn/library/detail?contentType=assets_audio&contentId=${poem.museumRecordingId}&catalogType=library&subCatalog=Zxxywsfsdk&libraryId=18cd1ab4-5560-472f-953a-85de88736aa2`}>
+            到中国语言文字数字博物馆听{poem.reader}的原录音
+          </a>。
+        </p>}
         {playing !== null && position === null && <p className="reading-status" role="status">正在载入教材录音…</p>}
       </div>
     </dialog>

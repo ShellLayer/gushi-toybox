@@ -58,6 +58,7 @@ export interface PoemConfig {
   sourceUrl: string;
   textbookPage: number;
   readingUrl: string;
+  museumRecordingId: string;
   readingAudio: string;
   reader: string;
   introVoiceKey: VoiceKey;
