@@ -1,7 +1,8 @@
+import { GRADE_LABELS } from '../types';
 import React, { useEffect, useRef, useState } from 'react';
 import { Clock, Eye, Mic, Play, RotateCcw, Smartphone, Square, Trash2, Volume2, X } from 'lucide-react';
-import { POEM_LIST, STICKER_LIST } from '../data/poems';
-import { VOICE_ENTRIES, type VoiceKey } from '../data/voiceManifest';
+import { POEM_LIST, STICKER_LIST, VOICE_ENTRIES } from '../data/poems';
+import { type VoiceKey } from '../data/voiceManifest';
 import { startMicSession, type MicSession } from '../audio/micController';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
@@ -283,7 +284,7 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
               {POEM_LIST.map((poem) => (
                 <li key={poem.id}>
                   <strong>{poem.title}</strong>
-                  <span>{poem.grade === 1 ? '一年级' : '二年级'}{poem.semester} · 第{poem.textbookPage}页</span>
+                  <span>{GRADE_LABELS[poem.grade]}{poem.semester} · 第{poem.textbookPage}页</span>
                   <a href={poem.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`查阅《${poem.title}》电子课本`}>分册详情</a>
                   <a href={poem.readingUrl} target="_blank" rel="noopener noreferrer" aria-label={`在央广网听${poem.reader}朗读《${poem.title}》`}>{poem.reader}朗读</a>
                 </li>

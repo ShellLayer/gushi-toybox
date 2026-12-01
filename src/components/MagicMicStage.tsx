@@ -125,26 +125,13 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
 
   return (
     <div
+      className="mic-stage"
       style={{
-        position: 'relative',
-        width: '100%',
-        height: '100%',
         background: `linear-gradient(#faf5e8b3, #f0f2dd9c), url("${artworkUrl(poemId)}") center / cover`,
       }}
     >
       {/* Top Bar */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 16,
-          left: 22,
-          right: 22,
-          zIndex: 30,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
+      <div className="mic-toolbar">
         <button
           type="button"
           aria-label="返回选诗"
@@ -154,8 +141,6 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
           }}
           className="toy-btn"
           style={{
-            width: 58,
-            height: 58,
             background: '#FFFDF7',
             border: '3px solid #E5D4B3',
             color: '#5E9A78',
@@ -165,16 +150,16 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
         </button>
 
         <div
+          className="mic-heading"
           style={{
             background: 'rgba(255, 253, 247, 0.94)',
             border: '2.5px solid #E6D5B4',
             borderRadius: 20,
-            padding: '8px 20px',
             textAlign: 'center',
           }}
         >
           <div style={{ fontSize: 18, fontWeight: 800, color: '#4A3E35', marginBottom: 2 }}>
-            {poem.title} · 跟读魔法花
+            {poem.title}<span className="mic-heading__activity"> · 跟读魔法花</span>
           </div>
           <div style={{ fontSize: 15, fontWeight: 600, color: '#7A6B5D' }}>
             {poem.lines.map((l) => l.text).join(' ')}
@@ -190,8 +175,6 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
           }}
           className="toy-btn"
           style={{
-            width: 58,
-            height: 58,
             background: '#F5CE5B',
             border: '3px solid #E5B93B',
             color: '#4A3E35',
@@ -280,32 +263,16 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
       </svg>
 
       {/* Bottom Interactive Controls */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 24,
-          left: 0,
-          right: 0,
-          zIndex: 30,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 16,
-          flexWrap: 'wrap',
-          padding: '0 24px',
-        }}
-      >
+      <div className="mic-actions">
         {!finished ? (
           <button
             type="button"
             onClick={handleTapLotus}
-            className="toy-btn"
+            className="toy-btn mic-bloom"
             style={{
-              padding: '14px 28px',
               background: '#F29398',
               border: '3px solid #DF787E',
               color: '#FFFDF7',
-              fontSize: 20,
             }}
           >
             <Mic size={24} />
@@ -323,11 +290,9 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
                   }}
                   className="toy-btn"
                   style={{
-                    padding: '12px 22px',
                     background: '#5E9A78',
                     border: '3px solid #4A8061',
                     color: '#FFFDF7',
-                    fontSize: 18,
                   }}
                 >
                   <Volume2 size={22} />
@@ -341,11 +306,9 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
                   }}
                   className="toy-btn"
                   style={{
-                    padding: '12px 22px',
                     background: '#F5CE5B',
                     border: '3px solid #E1B334',
                     color: '#4A3E35',
-                    fontSize: 18,
                   }}
                 >
                   <Sparkles size={22} color="#E56B55" />
@@ -361,16 +324,14 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
                 soundEngine.playCelebration();
                 onFinishMic();
               }}
-              className="toy-btn anim-bounce"
+              className="toy-btn mic-claim"
               style={{
-                padding: '14px 30px',
                 background: '#E56B55',
                 border: '3px solid #C84F3A',
                 color: '#FFFDF7',
-                fontSize: 21,
               }}
             >
-              <Gift size={24} />
+              <Gift className="anim-bounce" size={24} />
               <span>去领古诗贴纸</span>
               <ArrowRight size={22} />
             </button>

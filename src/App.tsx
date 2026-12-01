@@ -10,6 +10,7 @@ import {
   updatePlacedStickers,
 } from './storage/progressStore';
 import type { AppScreen, EyeCareSettings, PlacedSticker, PoemConfig, PoemId, PoemSceneProps, ProgressState } from './types';
+import { GRADES } from './types';
 import { HomeMap } from './components/HomeMap';
 import { MagicMicStage } from './components/MagicMicStage';
 import { ParentCenterModal } from './components/ParentCenterModal';
@@ -35,7 +36,10 @@ type GatePurpose = 'parentCenter' | 'extendSleep' | null;
 export const App: React.FC = () => {
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
   const [screen, setScreen] = useState<AppScreen>({ kind: 'home' });
-  const [grade, setGrade] = useState<PoemConfig['grade']>(1);
+  const [grade, setGrade] = useState<PoemConfig['grade']>(() => {
+    const selected = new URLSearchParams(window.location.search).get('grade');
+    return GRADES.find((item) => String(item) === selected) ?? 1;
+  });
   const [poemStep, setPoemStep] = useState(0);
   const [replaySignal, setReplaySignal] = useState(0);
 
@@ -97,6 +101,13 @@ export const App: React.FC = () => {
     setScreen({ kind: 'poem', poemId });
   };
 
+  const selectGrade = (next: PoemConfig['grade']) => {
+    setGrade(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set('grade', String(next));
+    window.history.replaceState(window.history.state, '', url);
+  };
+
   const handleBackHome = () => {
     voiceManager.stopSpeech();
     setPoemStep(0);
@@ -149,7 +160,7 @@ export const App: React.FC = () => {
         {screen.kind === 'home' && (
           <HomeMap
             grade={grade}
-            onSelectGrade={setGrade}
+            onSelectGrade={selectGrade}
             progress={progress}
             onSelectPoem={handleEnterPoem}
             onOpenGarden={() => {

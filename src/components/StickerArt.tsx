@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useId } from 'react';
+import { STICKERS } from '../data/poems';
+import { artworkUrl } from '../utils/assetUrls';
 import type { StickerId } from '../types';
 
 interface StickerArtProps {
@@ -14,6 +16,8 @@ export const StickerArt: React.FC<StickerArtProps> = ({
   locked = false,
   className = '',
 }) => {
+  const stampClip = useId();
+  const picture = STICKERS[stickerId]?.artwork;
   const filterStyle = locked
     ? { filter: 'brightness(0.25) saturate(0) opacity(0.28)' }
     : undefined;
@@ -29,6 +33,15 @@ export const StickerArt: React.FC<StickerArtProps> = ({
     >
       {/* Sticker white paper border */}
       <circle cx="60" cy="60" r="54" fill="#FFFDF7" stroke="#E8D8B8" strokeWidth="4" />
+      {picture && (
+        <g>
+          <defs><clipPath id={stampClip}><circle cx="60" cy="60" r="45" /></clipPath></defs>
+          <image href={artworkUrl(picture)} x="15" y="15" width="90" height="90"
+            preserveAspectRatio="xMidYMid slice" clipPath={`url(#${stampClip})`} />
+          <circle cx="60" cy="60" r="46" fill="none" stroke="#93543c" strokeWidth="3" />
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#b78d63" strokeWidth="1" />
+        </g>
+      )}
       {stickerId === 'goose' && (
         <g transform="translate(60,64)">
           <ellipse cx="4" cy="12" rx="30" ry="20" fill="#FFFDF9" stroke="#D8CEBA" strokeWidth="2.5" />

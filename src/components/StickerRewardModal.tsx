@@ -32,28 +32,12 @@ export const StickerRewardModal: React.FC<StickerRewardModalProps> = ({
 
   return (
     <div
+      className="reward-stage"
       style={{
-        position: 'relative',
-        width: '100%',
-        height: '100%',
         background: `linear-gradient(#fff6e077, #eee2cd77), url("${artworkUrl(poemId)}") center / cover`,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 24,
       }}
     >
-      <div
-        className="paper-card anim-pop"
-        style={{
-          padding: '28px 36px',
-          textAlign: 'center',
-          maxWidth: 660,
-          width: '92%',
-          zIndex: 25,
-        }}
-      >
+      <div className="paper-card reward-card anim-pop">
         <div
           style={{
             display: 'inline-flex',
@@ -76,16 +60,7 @@ export const StickerRewardModal: React.FC<StickerRewardModalProps> = ({
           </span>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 32,
-            margin: '16px 0 24px',
-            flexWrap: 'wrap',
-          }}
-        >
+        <div className="reward-artwork">
           {poem.rewardStickers.map((sid) => {
             const def = STICKERS[sid];
             return (
@@ -109,7 +84,7 @@ export const StickerRewardModal: React.FC<StickerRewardModalProps> = ({
           })}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 18, flexWrap: 'wrap' }}>
+        <div className="reward-actions">
           <button
             type="button"
             onClick={() => {
@@ -119,11 +94,9 @@ export const StickerRewardModal: React.FC<StickerRewardModalProps> = ({
             }}
             className="toy-btn"
             style={{
-              padding: '14px 28px',
               background: '#5E9A78',
               border: '3px solid #487D5F',
               color: '#FFFDF7',
-              fontSize: 20,
             }}
           >
             <Sparkles size={22} />
@@ -139,11 +112,9 @@ export const StickerRewardModal: React.FC<StickerRewardModalProps> = ({
             }}
             className="toy-btn"
             style={{
-              padding: '14px 28px',
               background: '#F5CE5B',
               border: '3px solid #E1B334',
               color: '#4A3E35',
-              fontSize: 20,
             }}
           >
             <Home size={22} />

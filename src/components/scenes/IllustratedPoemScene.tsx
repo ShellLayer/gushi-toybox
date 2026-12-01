@@ -1,13 +1,14 @@
 import { artworkUrl } from '../../utils/assetUrls';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
-  ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, Feather, Footprints, Hand, House,
+  ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, Bird, Droplets, Feather, Fish, Flower2, Footprints, Hand, House, Sailboat,
   Leaf, Moon, Mountain, ScanEye, Sparkles, Sprout, Sun, Trees, Waves, Wind,
   type LucideIcon,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { voiceManager } from '../../audio/voiceManager';
 import { POEMS } from '../../data/poems';
+import { VERSE_QUESTIONS } from '../../data/verseQuestions';
 import type { PoemId, PoemSceneProps } from '../../types';
 import { ParticleCanvas, type ParticleCanvasHandle } from '../ParticleCanvas';
 import './IllustratedPoemScene.css';
@@ -30,6 +31,54 @@ interface PictureAction {
 
 // Coordinates are percentages of the illustrated spread, measured from its top left.
 const PICTURE_ACTIONS: Readonly<Record<string, readonly PictureAction[]>> = {
+  shanxing: [
+    { label: '沿着石径向山上走', x: 29, y: 43, icon: Footprints, gesture: 'up', effect: 'rise' },
+    { label: '找找白云深处的人家', x: 53, y: 20, icon: House, gesture: 'tap', effect: 'vista' },
+    { label: '点一点停在山路边的车', x: 15, y: 73, icon: Hand, gesture: 'tap', effect: 'glow' },
+    { label: '轻拂经霜的枫叶', x: 80, y: 57, icon: Leaf, gesture: 'across', effect: 'leaves' },
+  ],
+  wangtianmenshan: [
+    { label: '找一找江水穿过的山口', x: 49, y: 58, icon: Mountain, gesture: 'tap', effect: 'vista' },
+    { label: '顺着回旋的水纹划一划', x: 37, y: 81, icon: Waves, gesture: 'across', effect: 'ripple' },
+    { label: '抬眼看看对岸的青山', x: 82, y: 37, icon: Mountain, gesture: 'up', effect: 'rise' },
+    { label: '找出日边的一片白帆', x: 55, y: 55, icon: Sailboat, gesture: 'tap', effect: 'glow' },
+  ],
+  jueju: [
+    { label: '望向春光中的江山', x: 24, y: 24, icon: Mountain, gesture: 'tap', effect: 'vista' },
+    { label: '让春风轻轻拂过花草', x: 17, y: 66, icon: Flower2, gesture: 'across', effect: 'leaves' },
+    { label: '跟着燕子向上飞', x: 39, y: 53, icon: Bird, gesture: 'up', effect: 'rise' },
+    { label: '找一找沙上安睡的鸳鸯', x: 74, y: 76, icon: Feather, gesture: 'tap', effect: 'glow' },
+  ],
+  huichong: [
+    { label: '找出竹林外的桃花', x: 32, y: 18, icon: Flower2, gesture: 'tap', effect: 'glow' },
+    { label: '顺着春江，陪鸭子游一程', x: 66, y: 43, icon: Waves, gesture: 'right', effect: 'ripple' },
+    { label: '找一找岸上初生的芦芽', x: 29, y: 74, icon: Sprout, gesture: 'tap', effect: 'rise' },
+    { label: '想一想，河豚要游向哪里', x: 75, y: 75, icon: Fish, gesture: 'up', effect: 'ripple' },
+  ],
+  mujiangyin: [
+    { label: '顺着夕阳，把光铺向江面', x: 21, y: 36, icon: Sun, gesture: 'down', effect: 'glow' },
+    { label: '划过江上的两种颜色', x: 44, y: 63, icon: Waves, gesture: 'across', effect: 'ripple' },
+    { label: '在秋夜里找弯弯的月亮', x: 86, y: 14, icon: Moon, gesture: 'tap', effect: 'glow' },
+    { label: '寻找珍珠一样的露滴', x: 53, y: 80, icon: Droplets, gesture: 'tap', effect: 'glow' },
+  ],
+  tixilinbi: [
+    { label: '横着看，山岭怎样延伸', x: 25, y: 19, icon: Mountain, gesture: 'across', effect: 'vista' },
+    { label: '抬眼看高处的峰顶', x: 81, y: 33, icon: Mountain, gesture: 'up', effect: 'rise' },
+    { label: '望一望云雾里的庐山', x: 51, y: 52, icon: ScanEye, gesture: 'tap', effect: 'vista' },
+    { label: '找到身在山中的旅人', x: 37, y: 74, icon: Footprints, gesture: 'tap', effect: 'glow' },
+  ],
+  sishitianyuan: [
+    { label: '找找枝头金黄的梅子', x: 21, y: 27, icon: Trees, gesture: 'tap', effect: 'glow' },
+    { label: '拂过开着白花的田野', x: 22, y: 67, icon: Flower2, gesture: 'across', effect: 'leaves' },
+    { label: '沿着篱笆看看有没有人', x: 77, y: 59, icon: ScanEye, gesture: 'across', effect: 'vista' },
+    { label: '跟上田间飞动的蜻蜓', x: 53, y: 63, icon: Feather, gesture: 'up', effect: 'rise' },
+  ],
+  suxinshi: [
+    { label: '顺着篱笆旁的小径走', x: 27, y: 68, icon: Footprints, gesture: 'up', effect: 'vista' },
+    { label: '找找枝头新长的叶子', x: 24, y: 23, icon: Leaf, gesture: 'tap', effect: 'leaves' },
+    { label: '跟着孩子去追黄蝶', x: 47, y: 54, icon: Footprints, gesture: 'right', effect: 'rise' },
+    { label: '猜猜黄蝶躲进了哪片菜花', x: 86, y: 55, icon: Flower2, gesture: 'tap', effect: 'glow' },
+  ],
   jingyesi: [
     { label: '点一点床前的月光', x: 39, y: 76, icon: Sparkles, gesture: 'tap', effect: 'glow' },
     { label: '轻轻扫过地上的银光', x: 49, y: 78, icon: Sparkles, gesture: 'across', effect: 'glow' },
@@ -71,6 +120,9 @@ function PictureSpread({
   const line = poem.lines[currentStep];
   const action = PICTURE_ACTIONS[poemId]?.[currentStep] ?? GENERIC_ACTION;
   const [revealedStep, setRevealedStep] = useState(-1);
+  const [choice, setChoice] = useState<number | null>(null);
+  const [questionDone, setQuestionDone] = useState(false);
+  const question = !line && !questionDone ? VERSE_QUESTIONS[poemId] : undefined;
   const lastActivation = useRef(-1);
   const lastReplay = useRef(replaySignal);
   const origin = useRef<{ x: number; y: number; pointerId: number } | null>(null);
@@ -89,6 +141,10 @@ function PictureSpread({
     lastReplay.current = replaySignal;
 
     void (async () => {
+      if (question) {
+        if (replay) await voiceManager.speak(poem.lines[question.clueLine].voiceKey);
+        return;
+      }
       if (!line) {
         if (!replay) soundEngine.playCelebration();
         await voiceManager.speak(poem.fullVoiceKey);
@@ -109,7 +165,7 @@ function PictureSpread({
       active = false;
       voiceManager.stopSpeech();
     };
-  }, [currentStep, line, poem, replaySignal, revealed]);
+  }, [currentStep, line, poem, replaySignal, revealed, question]);
 
   function reveal() {
     if (!line || lastActivation.current === currentStep) return;
@@ -169,10 +225,22 @@ function PictureSpread({
         </>
       )}
       <ParticleCanvas ref={particles} />
-      <div className="illustrated-poem__caption" role="status">
+      {question && <section className="verse-question" aria-labelledby="verse-prompt">
+        <h2 id="verse-prompt">{question.prompt}</h2>
+        <div className="verse-question__choices">
+          {question.choices.map((option, index) => <button key={option} type="button"
+            aria-pressed={choice === index} disabled={choice === question.answer}
+            onClick={() => setChoice(index)}>{option}</button>)}
+        </div>
+        {choice !== null && <p role="status">{choice === question.answer
+          ? question.explanation : `再想想这句：“${poem.lines[question.clueLine].text}”`}</p>}
+        {choice === question.answer && <button type="button" className="verse-question__continue"
+          onClick={() => setQuestionDone(true)}>听全诗，去跟读</button>}
+      </section>}
+      {!question && <div className="illustrated-poem__caption" role="status">
         {line && !revealed && <GestureIcon size={18} aria-hidden="true" />}
         {line ? (revealed ? line.text : action.label) : '听一遍全诗'}
-      </div>
+      </div>}
     </section>
   );
 }

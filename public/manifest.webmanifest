@@ -1,7 +1,7 @@
 {
   "name": "古诗小乐园",
   "short_name": "古诗小乐园",
-  "description": "小学一、二年级古诗 · 国风有声互动绘本",
+  "description": "小学一至四年级古诗 · 国风有声互动绘本",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

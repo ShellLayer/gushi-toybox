@@ -13,7 +13,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-MANIFEST_PATH = ROOT_DIR / "src" / "data" / "voiceManifest.ts"
+DATA_DIR = ROOT_DIR / "src" / "data"
+VOICE_SOURCES = {"voiceManifest.ts": "VOICE_MANIFEST", "grade3.ts": "grade3Voices", "grade4.ts": "grade4Voices"}
 OUTPUT_DIR = ROOT_DIR / "public" / "audio"
 
 VOICE_NAME = "zh-CN-XiaoyiNeural"
@@ -21,15 +22,15 @@ VOICE_RATE = "-10%"
 VOICE_PITCH = "+4Hz"
 
 
-def parse_manifest(ts_path: Path) -> dict[str, str]:
+def parse_manifest(ts_path: Path, export_name: str) -> dict[str, str]:
     content = ts_path.read_text(encoding="utf-8")
     block_match = re.search(
-        r"export const VOICE_MANIFEST\s*=\s*\{(.*?)\}\s*as const;",
+        rf"export const {export_name}\s*=\s*\{{(.*?)\}}\s*as const;",
         content,
         re.DOTALL,
     )
     if not block_match:
-        raise RuntimeError(f"Cannot locate VOICE_MANIFEST in {ts_path}")
+        raise RuntimeError(f"Cannot locate {export_name} in {ts_path}")
 
     block = block_match.group(1)
     entries: dict[str, str] = {}
@@ -92,7 +93,11 @@ async def main_async() -> int:
         return 1
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    entries = parse_manifest(MANIFEST_PATH)
+    entries = {
+        key: text
+        for filename, export_name in VOICE_SOURCES.items()
+        for key, text in parse_manifest(DATA_DIR / filename, export_name).items()
+    }
     refresh_keys = set(args.refresh)
     unknown_keys = refresh_keys.difference(entries)
     if unknown_keys:

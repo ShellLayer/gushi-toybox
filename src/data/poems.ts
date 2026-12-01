@@ -1,5 +1,8 @@
-import type { PoemConfig, PoemId, PoemLine, ReadingClip, StickerDef, StickerId } from '../types';
+import type { PoemConfig, PoemId, PoemLine, ReadingClip, StickerDef, StickerId, UpperPoemId } from '../types';
 import { VOICE_MANIFEST, type VoiceKey } from './voiceManifest';
+
+import { grade3Poems } from './grade3';
+import { grade4Poems } from './grade4';
 
 const textbookDetail = 'https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&catalogType=tchMaterial&subCatalog=dzjc&contentId=';
 const TEXTBOOKS = {
@@ -15,6 +18,10 @@ function line(voiceKey: VoiceKey, hintKey: VoiceKey, ...ranges: [[number, number
   const phrases = ranges.length === 1 ? [text] : text.match(/[^，。！？]+[，。！？]?/g)!;
   const verses = ranges.map(([start, end], index) => ({ text: phrases[index], start, end }));
   return { text, voiceKey, hintKey, verses };
+}
+
+function stamp(poemId: UpperPoemId, name: string, voiceKey: VoiceKey, x: number, y: number): StickerDef {
+  return { id: `${poemId}_stamp`, poemId, name, voiceKey, artwork: poemId, soundType: 'pentatonic', defaultX: x, defaultY: y };
 }
 
 export const STICKERS: Record<StickerId, StickerDef> = {
@@ -104,6 +111,14 @@ export const STICKERS: Record<StickerId, StickerDef> = {
     id: 'spring_scissors', name: '春风剪刀', poemId: 'yongliu', voiceKey: 'yongliu_4',
     soundType: 'pentatonic', defaultX: 450, defaultY: 335,
   },
+  shanxing_stamp: stamp('shanxing', '霜叶画印', 'shanxing_4', 270, 230),
+  wangtianmenshan_stamp: stamp('wangtianmenshan', '孤帆画印', 'wangtianmenshan_4', 600, 380),
+  jueju_stamp: stamp('jueju', '春燕画印', 'jueju_3', 450, 220),
+  huichong_stamp: stamp('huichong', '春江画印', 'huichong_2', 700, 390),
+  mujiangyin_stamp: stamp('mujiangyin', '江月画印', 'mujiangyin_4', 620, 200),
+  tixilinbi_stamp: stamp('tixilinbi', '庐山画印', 'tixilinbi_1', 360, 250),
+  sishitianyuan_stamp: stamp('sishitianyuan', '田园画印', 'sishitianyuan_2', 490, 320),
+  suxinshi_stamp: stamp('suxinshi', '黄蝶画印', 'suxinshi_3', 780, 245),
 };
 
 export const STICKER_LIST: StickerDef[] = Object.values(STICKERS);
@@ -258,9 +273,19 @@ export const POEMS: Record<PoemId, PoemConfig> = {
     rewardStickers: ['willow_tree', 'spring_scissors'],
     themeColor: '#7F985A', accentColor: '#BE9655', bgGradient: ['#F4F2DB', '#DEE7C7'],
   },
+  ...grade3Poems,
+  ...grade4Poems,
 };
 
 export const POEM_LIST: PoemConfig[] = Object.values(POEMS);
+
+export const VOICE_ENTRIES = POEM_LIST.flatMap((poem) =>
+  [...poem.lines.map((line) => line.voiceKey), poem.fullVoiceKey].map((key) => ({
+    key, text: VOICE_MANIFEST[key], group: `《${poem.title}》`,
+  })),
+).concat((['mic_praise', 'sticker_unlock'] as const).map((key) => ({
+  key, text: VOICE_MANIFEST[key], group: '鼓励夸奖',
+})));
 
 export const TEXTBOOK_CLIPS = new Map<VoiceKey, ReadingClip>();
 for (const poem of POEM_LIST) {

@@ -1,6 +1,11 @@
 import type { VoiceKey } from './data/voiceManifest';
 
-export type PoemId = 'yonge' | 'jiangnan' | 'chunxiao' | 'jingyesi' | 'xiaochi' | 'dengquelou' | 'yongliu';
+export type UpperPoemId = 'shanxing' | 'wangtianmenshan' | 'jueju' | 'huichong'
+  | 'mujiangyin' | 'tixilinbi' | 'sishitianyuan' | 'suxinshi';
+export type PoemId = 'yonge' | 'jiangnan' | 'chunxiao' | 'jingyesi' | 'xiaochi' | 'dengquelou' | 'yongliu' | UpperPoemId;
+
+export const GRADES = [1, 2, 3, 4] as const;
+export const GRADE_LABELS = { 1: '一年级', 2: '二年级', 3: '三年级', 4: '四年级' } as const;
 
 export type StickerId =
   | 'goose'
@@ -16,7 +21,8 @@ export type StickerId =
   | 'sunset'
   | 'stork_tower'
   | 'willow_tree'
-  | 'spring_scissors';
+  | 'spring_scissors'
+  | `${UpperPoemId}_stamp`;
 
 export type SoundEffectType = 'goose' | 'water' | 'bird' | 'pentatonic' | 'wind';
 
@@ -44,6 +50,7 @@ export interface StickerDef {
   name: string;
   poemId: PoemId;
   voiceKey: VoiceKey;
+  artwork?: PoemId;
   soundType: SoundEffectType;
   defaultX: number;
   defaultY: number;
@@ -53,7 +60,7 @@ export interface PoemConfig {
   id: PoemId;
   title: string;
   dynastyAuthor: string;
-  grade: 1 | 2;
+  grade: (typeof GRADES)[number];
   semester: '上册' | '下册';
   sourceUrl: string;
   textbookPage: number;

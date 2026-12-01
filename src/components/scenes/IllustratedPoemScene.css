@@ -170,6 +170,59 @@
 }
 .illustrated-poem__caption svg { flex-shrink: 0; color: var(--seal); }
 
+.verse-question {
+  position: absolute;
+  z-index: 25;
+  left: 50%;
+  bottom: 7%;
+  transform: translateX(-50%);
+  width: min(570px, 90%);
+  max-height: calc(100% - 105px);
+  overflow: auto;
+  padding: clamp(12px, 2.4cqw, 25px);
+  border: 1px solid #b9a47e;
+  border-radius: 12px;
+  background: #fffaf0f7;
+  box-shadow: 0 8px 28px #433b3926;
+  color: #234737;
+}
+.verse-question, .verse-question * { touch-action: pan-y; }
+.verse-question h2 { margin: 0 0 .65em; font: 700 clamp(17px, 2.4cqw, 25px)/1.4 "STKaiti", "KaiTi", serif; }
+.verse-question__choices { display: grid; gap: 6px; }
+.verse-question button { cursor: pointer; text-align: left; font: inherit; border-radius: 5px; padding: .5em .8em; }
+.verse-question__choices button { border: 1px solid #cfbea0; color: #3f4738; background: #fcf8ef; }
+.verse-question__choices button[aria-pressed="true"] { border-color: #6c8463; background: #e6ebdf; }
+.verse-question__choices button:disabled { cursor: default; }
+.verse-question p { margin: .65em 0; line-height: 1.45; }
+.verse-question__continue { border: 0; color: #fff8df; background: #395b46; }
+@media (orientation: portrait) {
+  .illustrated-poem { height: auto; display: grid; grid-template-areas: "picture" "activity"; }
+  .illustrated-poem__art { grid-area: picture; height: auto; aspect-ratio: 16 / 10; }
+  /* Percentage hotspots and the particle canvas share the picture's grid cell. */
+  .illustrated-poem__target, .illustrated-poem__response, .illustrated-poem > canvas { grid-area: picture; }
+  .illustrated-poem__caption, .verse-question {
+    grid-area: activity;
+    position: relative;
+    inset: auto;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .illustrated-poem__caption { justify-content: center; padding: 12px; white-space: normal; font-size: 15px; }
+  .verse-question { padding: 14px 16px 18px; overflow: visible; }
+  .verse-question button { min-height: 42px; }
+}
+@media (orientation: portrait) and (max-height: 680px) {
+  .illustrated-poem:has(.verse-question) { grid-template-areas: "activity" "picture"; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .verse-question { bottom: 3%; max-height: calc(100% - 72px); }
+  .verse-question__choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 @keyframes poem-ink-pulse {
   0% { opacity: .9; transform: scale(.96); }
   85%, 100% { opacity: 0; transform: scale(1.5); }

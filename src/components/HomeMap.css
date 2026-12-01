@@ -33,8 +33,7 @@
 .library-grades button[aria-pressed="true"] { background: #355f4d; color: #fffaf0; }
 .library-home .library-garden { color: #6c4f33; margin-left: auto; border: 1px solid #d8c5a2; border-radius: 6px; background: #f4ebd6; gap: .45em; padding: .48em .72em; font-size: clamp(12px,1.3cqw,18px); }
 .garden-count { font-size: .84em; font-variant-numeric: tabular-nums; }
-.library-books { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 1.35cqw; }
-.library-books.few-books { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.library-books { display: grid; grid-template-columns: repeat(var(--book-count),minmax(0,1fr)); gap: 1.35cqw; }
 .library-home .poem-book { display: flex; flex-direction: column; align-items: stretch; padding: 0 0 1cqh; text-align: left; border: 1px solid #d2c6aa; border-radius: 7px; background: #fffcf2; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
 .poem-book:hover { border-color: #99784e; box-shadow: 0 2px 8px #514d3c22; }
 .book-picture { position: relative; display: block; height: clamp(53px,15.2cqh,170px); overflow: hidden; border-bottom: 1px solid #d6c9aa; }
@@ -55,7 +54,7 @@
   .library-painting { object-position: 67% 50%; }
   .library-shelf { flex: 1; }
   .library-shelf-heading { gap: 2cqw; flex-wrap: wrap; }
-  .library-books, .library-books.few-books { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .library-books { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
   .book-picture { height: 22cqw; }
   .book-title, .book-meta { padding-left: 10px; padding-right: 10px; }
   .book-title { font-size: 20px; }
@@ -92,3 +91,10 @@
 .reading-notice { position: absolute; z-index: 20; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: 90%; padding: 7px 14px; border-radius: 8px; background: #fffcf0; color: #644829; font-size: 13px; pointer-events: none; }
 
 @media (max-width: 470px) { .library-tools .library-welcome span { display: none; } }
+
+@media (orientation: portrait) and (max-width: 470px) {
+  .library-top { padding: 13px 12px 0; flex-wrap: wrap; gap: 5px 7px; }
+  .library-series { gap: 4px; letter-spacing: normal; white-space: nowrap; }
+  .library-tools { gap: 4px; margin-left: auto; }
+  .library-tools button { gap: 4px; padding: .55em .6em; white-space: nowrap; }
+}

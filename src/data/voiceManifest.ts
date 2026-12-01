@@ -1,4 +1,9 @@
+import { grade3Voices } from './grade3';
+import { grade4Voices } from './grade4';
+
 export const VOICE_MANIFEST = {
+  ...grade3Voices,
+  ...grade4Voices,
   // 全局引导
   welcome: '欢迎来到古诗小乐园！选一首诗，走进画里听一听、玩一玩吧。',
   mic_invite: '轮到你读诗了！对着荷花慢慢读，看看花瓣怎样打开。你也可以轻拍花朵。',
@@ -94,37 +99,3 @@ export const VOICE_MANIFEST = {
 } as const;
 
 export type VoiceKey = keyof typeof VOICE_MANIFEST;
-
-export const VOICE_ENTRIES: Array<{ key: VoiceKey; text: string; group: string }> = [
-  { key: 'yonge_1', text: VOICE_MANIFEST.yonge_1, group: '《咏鹅》' },
-  { key: 'yonge_2', text: VOICE_MANIFEST.yonge_2, group: '《咏鹅》' },
-  { key: 'yonge_3', text: VOICE_MANIFEST.yonge_3, group: '《咏鹅》' },
-  { key: 'yonge_4', text: VOICE_MANIFEST.yonge_4, group: '《咏鹅》' },
-  { key: 'yonge_full', text: VOICE_MANIFEST.yonge_full, group: '《咏鹅》' },
-
-  { key: 'jiangnan_1', text: VOICE_MANIFEST.jiangnan_1, group: '《江南》' },
-  { key: 'jiangnan_between', text: VOICE_MANIFEST.jiangnan_between, group: '《江南》' },
-  { key: 'jiangnan_2', text: VOICE_MANIFEST.jiangnan_2, group: '《江南》' },
-  { key: 'jiangnan_3', text: VOICE_MANIFEST.jiangnan_3, group: '《江南》' },
-  { key: 'jiangnan_4', text: VOICE_MANIFEST.jiangnan_4, group: '《江南》' },
-  { key: 'jiangnan_5', text: VOICE_MANIFEST.jiangnan_5, group: '《江南》' },
-  { key: 'jiangnan_full_v2', text: VOICE_MANIFEST.jiangnan_full_v2, group: '《江南》' },
-
-  { key: 'chunxiao_1', text: VOICE_MANIFEST.chunxiao_1, group: '《春晓》' },
-  { key: 'chunxiao_2', text: VOICE_MANIFEST.chunxiao_2, group: '《春晓》' },
-  { key: 'chunxiao_3', text: VOICE_MANIFEST.chunxiao_3, group: '《春晓》' },
-  { key: 'chunxiao_4', text: VOICE_MANIFEST.chunxiao_4, group: '《春晓》' },
-  { key: 'chunxiao_full', text: VOICE_MANIFEST.chunxiao_full, group: '《春晓》' },
-
-  ...(['jingyesi_1', 'jingyesi_2', 'jingyesi_3', 'jingyesi_4', 'jingyesi_full'] as const)
-    .map((key) => ({ key, text: VOICE_MANIFEST[key], group: '《静夜思》' })),
-  ...(['xiaochi_1', 'xiaochi_2', 'xiaochi_3', 'xiaochi_4', 'xiaochi_full'] as const)
-    .map((key) => ({ key, text: VOICE_MANIFEST[key], group: '《小池》' })),
-  ...(['dengquelou_1', 'dengquelou_2', 'dengquelou_3', 'dengquelou_4', 'dengquelou_full'] as const)
-    .map((key) => ({ key, text: VOICE_MANIFEST[key], group: '《登鹳雀楼》' })),
-  ...(['yongliu_1', 'yongliu_2', 'yongliu_3', 'yongliu_4', 'yongliu_full'] as const)
-    .map((key) => ({ key, text: VOICE_MANIFEST[key], group: '《咏柳》' })),
-
-  { key: 'mic_praise', text: VOICE_MANIFEST.mic_praise, group: '鼓励夸奖' },
-  { key: 'sticker_unlock', text: VOICE_MANIFEST.sticker_unlock, group: '鼓励夸奖' },
-];

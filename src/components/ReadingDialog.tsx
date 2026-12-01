@@ -1,3 +1,4 @@
+import { GRADES, GRADE_LABELS } from '../types';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Headphones, Pause, Play, Volume2, X } from 'lucide-react';
 import { POEMS, POEM_LIST } from '../data/poems';
@@ -79,8 +80,8 @@ export function ReadingDialog({ initialPoem, onClose }: ReadingDialogProps) {
         </header>
         <label className="reading-select">选诗
           <select aria-label="选诗" value={poemId} onChange={(event) => changePoem(event.target.value as PoemId)}>
-            {([1, 2] as const).map((grade) => (
-              <optgroup label={grade === 1 ? '一年级' : '二年级'} key={grade}>
+            {GRADES.map((grade) => (
+              <optgroup label={GRADE_LABELS[grade]} key={grade}>
                 {POEM_LIST.filter((item) => item.grade === grade).map((item) => (
                   <option value={item.id} key={item.id}>{item.title} · {item.semester}</option>
                 ))}

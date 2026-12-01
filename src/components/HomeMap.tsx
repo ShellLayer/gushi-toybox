@@ -1,3 +1,4 @@
+import { GRADES, GRADE_LABELS } from '../types';
 import { artworkUrl } from '../utils/assetUrls';
 import React, { useState } from 'react';
 import { ReadingDialog } from './ReadingDialog';
@@ -59,9 +60,9 @@ export const HomeMap: React.FC<HomeMapProps> = ({
         <div className="library-shelf-heading">
           <h2>选一首诗</h2>
           <div className="library-grades" role="group" aria-label="年级">
-            {([1, 2] as const).map((value) => (
+            {GRADES.map((value) => (
               <button key={value} type="button" aria-pressed={grade === value}
-                onClick={() => onSelectGrade(value)}>{value === 1 ? '一年级' : '二年级'}</button>
+                onClick={() => onSelectGrade(value)}>{GRADE_LABELS[value]}</button>
             ))}
           </div>
           <button className="library-garden" type="button" onClick={onOpenGarden}>
@@ -69,7 +70,7 @@ export const HomeMap: React.FC<HomeMapProps> = ({
             <span className="garden-count">{progress.unlockedStickers.length}/{STICKER_LIST.length}</span>
           </button>
         </div>
-        <div className={'library-books' + (poems.length <= 2 ? ' few-books' : '')}>
+        <div className="library-books" style={{ '--book-count': poems.length } as React.CSSProperties}>
           {poems.map((poem) => (
             <button className="poem-book" key={poem.id} type="button" onClick={() => startPoem(poem.id)}
               aria-label={`进入《${poem.title}》`}>
