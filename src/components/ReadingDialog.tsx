@@ -1,9 +1,8 @@
-import { voiceClipUrl } from '../utils/assetUrls';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Headphones, X } from 'lucide-react';
+import { ArrowUpRight, Headphones, Pause, Play, Volume2, X } from 'lucide-react';
 import { POEMS, POEM_LIST } from '../data/poems';
-import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
+import { textbookPlayer } from '../audio/textbookPlayer';
 import type { PoemId } from '../types';
 
 interface ReadingDialogProps {
@@ -13,26 +12,61 @@ interface ReadingDialogProps {
 
 export function ReadingDialog({ initialPoem, onClose }: ReadingDialogProps) {
   const [poemId, setPoemId] = useState(initialPoem);
-  const player = useRef<HTMLAudioElement>(null);
+  const request = useRef(0);
+  const [playing, setPlaying] = useState<'full' | number | null>(null);
+  const [position, setPosition] = useState<number | null>(null);
+  const [resumeAt, setResumeAt] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const poem = POEMS[poemId];
-  const src = voiceClipUrl(poem.fullVoiceKey);
+  const verses = poem.lines.flatMap((line) => line.verses);
 
   useEffect(() => {
     const el = dialog.current;
     el?.showModal();
     voiceManager.stopSpeech();
     return () => {
+      request.current += 1;
+      voiceManager.stopSpeech();
       el?.close();
-      soundEngine.duckBgm(false);
     };
   }, []);
 
+  const stop = () => {
+    request.current += 1;
+    voiceManager.stopSpeech();
+    setPlaying(null);
+    setPosition(null);
+  };
+
   const changePoem = (id: PoemId) => {
-    soundEngine.duckBgm(false);
+    stop();
     setPoemId(id);
+    setResumeAt(null);
     setFailed(false);
+  };
+
+  const play = async (part: 'full' | number) => {
+    if (part === playing) {
+      if (part === 'full') {
+        const at = position === null ? verses[0].start : textbookPlayer.currentTime;
+        setResumeAt(at);
+      }
+      stop();
+      return;
+    }
+    const currentRequest = ++request.current;
+    const start = part === 'full' ? (resumeAt ?? verses[0].start) : verses[part].start;
+    const end = part === 'full' ? verses[verses.length - 1].end : verses[part].end;
+    setPlaying(part);
+    setFailed(false);
+    setPosition(null);
+    setResumeAt(null);
+    const result = await voiceManager.listenToTextbook({ url: poem.readingAudio, start, end }, setPosition);
+    if (request.current !== currentRequest) return;
+    setPlaying(null);
+    setPosition(null);
+    setFailed(result === 'failed');
   };
 
   return (
@@ -57,24 +91,27 @@ export function ReadingDialog({ initialPoem, onClose }: ReadingDialogProps) {
         <div className="reading-poem">
           <h3>{poem.title}</h3>
           <div>{poem.dynastyAuthor}</div>
-          <p>{poem.lines.map((line) => <span key={line.voiceKey}>{line.text}</span>)}</p>
+          <div className="reading-verses" role="group" aria-label="点诗句听朗读">
+            {verses.map((verse, index) => (
+              <button type="button" key={verse.start} aria-label={`朗读“${verse.text}”`}
+                data-active={playing === index || (position !== null && position >= verse.start && position < verse.end)}
+                onClick={() => void play(index)}>
+                <Volume2 size={15} aria-hidden="true" />{verse.text}
+              </button>
+            ))}
+          </div>
         </div>
-        {poem.readingUrl && (
-          <a className="reading-official" target="_blank" rel="noopener noreferrer" href={poem.readingUrl}
-            onClick={() => player.current?.pause()} aria-label={`在人教社听《${poem.title}》示范诵读（新窗口）`}>
-            <Headphones size={20} aria-hidden="true" />
-            <span><strong>在人教社听示范</strong><small>朗读 · {poem.reader}　原页播放</small></span>
-            <ArrowUpRight size={17} aria-hidden="true" />
-          </a>
-        )}
         <div className="reading-player">
-          <strong>游戏合成朗读</strong>
-          <audio ref={player} key={src} controls preload="none" src={src} aria-label={poem.title + '全诗朗读'}
-            onPlay={() => soundEngine.duckBgm(true)} onEnded={() => soundEngine.duckBgm(false)}
-            onPause={() => soundEngine.duckBgm(false)}
-            onError={() => { setFailed(true); soundEngine.duckBgm(false); }} />
-          {failed && <small role="status">这段音频未能载入，请重新打开试试。</small>}
+          <button className="reading-play" type="button" onClick={() => void play('full')}>
+            {playing === 'full' ? <Pause size={18} /> : <Play size={18} />}
+            {playing === 'full' ? '暂停全诗' : resumeAt !== null ? '继续听全诗' : '听全诗'}
+          </button>
+          <span>教材示范诵读 · {poem.reader}</span>
+          <a target="_blank" rel="noopener noreferrer" href={poem.readingUrl}
+            onClick={() => { stop(); setResumeAt(null); }}>央广网原录音<ArrowUpRight size={14} /></a>
         </div>
+        {failed && <p className="reading-status" role="status">教材录音暂时无法播放，可再点一次或打开央广网原录音。</p>}
+        {playing !== null && position === null && <p className="reading-status" role="status">正在载入教材录音…</p>}
       </div>
     </dialog>
   );

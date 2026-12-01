@@ -43,6 +43,20 @@ export const App: React.FC = () => {
   const [showParentCenter, setShowParentCenter] = useState(false);
   const [sleepGuardOpen, setSleepGuardOpen] = useState(false);
   const [activeSeconds, setActiveSeconds] = useState(0);
+  const [readingFallback, setReadingFallback] = useState(false);
+
+  useEffect(() => {
+    let timer = 0;
+    voiceManager.onReadingFallback = () => {
+      setReadingFallback(true);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setReadingFallback(false), 4000);
+    };
+    return () => {
+      clearTimeout(timer);
+      voiceManager.onReadingFallback = undefined;
+    };
+  }, []);
 
   // Sync background music preference
   useEffect(() => {
@@ -131,6 +145,7 @@ export const App: React.FC = () => {
       }}
     >
       <div className="stage-frame">
+        {readingFallback && <div className="reading-notice" role="status">教材录音暂时无法播放，已切换到备用朗读。</div>}
         {screen.kind === 'home' && (
           <HomeMap
             grade={grade}

@@ -80,16 +80,15 @@
 .reading-poem { text-align: center; margin: 13px 0; padding: 16px 10px; border-block: 1px solid #d9cfb6; }
 .reading-poem h3 { font: 700 30px/1.2 var(--serif); margin: 0 0 4px; }
 .reading-poem div { color: #6e6956; font-size: 13px; }
-.reading-poem p { display: grid; gap: 3px; margin: 10px 0 0; font: 600 20px/1.4 var(--serif); }
-.reading-player { display: flex; flex-wrap: wrap; gap: 7px; font-size: 14px; align-items: baseline; }
-.reading-player span, .reading-player small { color: #6e6558; }
-.reading-player audio { width: 100%; height: 42px; }
+.reading-verses { display: grid; justify-content: center; gap: 2px; margin-top: 10px; }
+.library-home .reading-verses button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 3px 12px; border: 0; border-radius: 6px; color: #29493b; background: transparent; font: 600 21px/1.4 var(--serif); }
+.reading-verses button svg { color: #80745d; }
+.reading-verses button:hover, .reading-verses button[data-active="true"] { background: #e3eada; }
+.reading-player { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 14px; }
+.library-home .reading-play { display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 6px; padding: 10px 14px; color: #fffbed; background: #365a48; font-weight: 650; }
+.reading-player span { color: #554e43; }
+.reading-player a { display: inline-flex; align-items: center; gap: 2px; color: #496354; font-size: 13px; }
+.reading-status { margin: 8px 0 0; color: #74513c; font-size: 13px; }
+.reading-notice { position: absolute; z-index: 20; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: 90%; padding: 7px 14px; border-radius: 8px; background: #fffcf0; color: #644829; font-size: 13px; pointer-events: none; }
 
 @media (max-width: 470px) { .library-tools .library-welcome span { display: none; } }
-
-
-.reading-official { display: flex; align-items: center; gap: 10px; color: #fffbeb; background: #365a48; border-radius: 7px; padding: 9px 12px; text-decoration: none; margin: 0 0 14px; }
-.reading-official span { display: grid; gap: 3px; }
-.reading-official strong { font-size: 15px; }
-.reading-official small { color: #f1f0dc; font-size: 12px; }
-.reading-official svg:last-child { margin-left: auto; }

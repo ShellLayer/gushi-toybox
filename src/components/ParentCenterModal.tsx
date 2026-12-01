@@ -285,7 +285,7 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
                   <strong>{poem.title}</strong>
                   <span>{poem.grade === 1 ? '一年级' : '二年级'}{poem.semester} · 第{poem.textbookPage}页</span>
                   <a href={poem.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`查阅《${poem.title}》电子课本`}>分册详情</a>
-                  {poem.readingUrl && <a href={poem.readingUrl} target="_blank" rel="noopener noreferrer" aria-label={`打开《${poem.title}》人教社示范诵读`}>示范诵读</a>}
+                  <a href={poem.readingUrl} target="_blank" rel="noopener noreferrer" aria-label={`在央广网听${poem.reader}朗读《${poem.title}》`}>{poem.reader}朗读</a>
                 </li>
               ))}
             </ul>

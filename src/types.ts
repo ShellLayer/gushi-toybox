@@ -20,10 +20,23 @@ export type StickerId =
 
 export type SoundEffectType = 'goose' | 'water' | 'bird' | 'pentatonic' | 'wind';
 
+export interface TimedVerse {
+  text: string;
+  start: number;
+  end: number;
+}
+
+export interface ReadingClip {
+  url: string;
+  start: number;
+  end: number;
+}
+
 export interface PoemLine {
   text: string;
   voiceKey: VoiceKey;
   hintKey: VoiceKey;
+  verses: TimedVerse[];
 }
 
 export interface StickerDef {
@@ -44,8 +57,9 @@ export interface PoemConfig {
   semester: '上册' | '下册';
   sourceUrl: string;
   textbookPage: number;
-  readingUrl?: string;
-  reader?: string;
+  readingUrl: string;
+  readingAudio: string;
+  reader: string;
   introVoiceKey: VoiceKey;
   fullVoiceKey: VoiceKey;
   lines: PoemLine[];

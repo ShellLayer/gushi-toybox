@@ -1,4 +1,4 @@
-import type { PoemConfig, PoemId, PoemLine, StickerDef, StickerId } from '../types';
+import type { PoemConfig, PoemId, PoemLine, ReadingClip, StickerDef, StickerId } from '../types';
 import { VOICE_MANIFEST, type VoiceKey } from './voiceManifest';
 
 const textbookDetail = 'https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&catalogType=tchMaterial&subCatalog=dzjc&contentId=';
@@ -9,8 +9,12 @@ const TEXTBOOKS = {
   secondSpring: textbookDetail + '0f93b83e-b3c2-4a5d-8acd-ea460ab962d4',
 };
 
-function line(voiceKey: VoiceKey, hintKey: VoiceKey): PoemLine {
-  return { text: VOICE_MANIFEST[voiceKey], voiceKey, hintKey };
+function line(voiceKey: VoiceKey, hintKey: VoiceKey, ...ranges: [[number, number], ...[number, number][]]): PoemLine {
+  const text = VOICE_MANIFEST[voiceKey];
+  // One action can reveal two verses, as in the opening of 江南.
+  const phrases = ranges.length === 1 ? [text] : text.match(/[^，。！？]+[，。！？]?/g)!;
+  const verses = ranges.map(([start, end], index) => ({ text: phrases[index], start, end }));
+  return { text, voiceKey, hintKey, verses };
 }
 
 export const STICKERS: Record<StickerId, StickerDef> = {
@@ -112,16 +116,17 @@ export const POEMS: Record<PoemId, PoemConfig> = {
     grade: 1,
     semester: '上册',
     sourceUrl: TEXTBOOKS.firstAutumn,
-    readingUrl: 'https://www.pep.com.cn/xw/zt/hd/ywsd/sfsd/1s/201901/t20190103_1934804.shtml',
-    textbookPage: 16,
+    readingUrl: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/ynjsc/20181214/t20181214_524450204.html',
+    readingAudio: 'https://cnvod.cnr.cn/audio2017/ondemand/media/1100/201812/5C08DA13-82E4-4CCA-A085-3D1E0A141C1A_2018-12-0616_11_01_0.m4a',
     reader: '李辉',
+    textbookPage: 16,
     introVoiceKey: 'yonge_intro',
     fullVoiceKey: 'yonge_full',
     lines: [
-      line('yonge_1', 'yonge_hint_1'),
-      line('yonge_2', 'yonge_hint_2'),
-      line('yonge_3', 'yonge_hint_3'),
-      line('yonge_4', 'yonge_hint_4'),
+      line('yonge_1', 'yonge_hint_1', [15.68, 18.02]),
+      line('yonge_2', 'yonge_hint_2', [18.12, 21.55]),
+      line('yonge_3', 'yonge_hint_3', [21.64, 24.66]),
+      line('yonge_4', 'yonge_hint_4', [24.84, 28.9]),
     ],
     rewardStickers: ['goose', 'lotus_flower'],
     themeColor: '#74C0BC',
@@ -135,18 +140,19 @@ export const POEMS: Record<PoemId, PoemConfig> = {
     grade: 1,
     semester: '上册',
     sourceUrl: TEXTBOOKS.firstAutumn,
-    readingUrl: 'https://www.pep.com.cn/xw/zt/hd/ywsd/sfsd/1s/201807/t20180702_1926100.shtml',
-    textbookPage: 62,
+    readingUrl: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/ynjsc/20180513/t20180513_524231250.html',
+    readingAudio: 'https://cnvod.cnr.cn/audio2017/ondemand/media/1100/201805/5AF547D8-D8F4-4685-B678-2A190A141C1A_2018-05-1115_36_13_0.m4a',
     reader: '马宗武',
+    textbookPage: 62,
     introVoiceKey: 'jiangnan_intro',
     fullVoiceKey: 'jiangnan_full_v2',
     lines: [
-      line('jiangnan_1', 'jiangnan_hint_1'),
-      line('jiangnan_between', 'jiangnan_hint_between'),
-      line('jiangnan_2', 'jiangnan_hint_fish'),
-      line('jiangnan_3', 'jiangnan_hint_fish'),
-      line('jiangnan_4', 'jiangnan_hint_fish'),
-      line('jiangnan_5', 'jiangnan_hint_fish'),
+      line('jiangnan_1', 'jiangnan_hint_1', [13.18, 16.47], [16.91, 20.32]),
+      line('jiangnan_between', 'jiangnan_hint_between', [21.05, 24.96]),
+      line('jiangnan_2', 'jiangnan_hint_fish', [26.52, 29.72]),
+      line('jiangnan_3', 'jiangnan_hint_fish', [30.14, 33.96]),
+      line('jiangnan_4', 'jiangnan_hint_fish', [34.78, 38.05]),
+      line('jiangnan_5', 'jiangnan_hint_fish', [38.52, 43.03]),
     ],
     rewardStickers: ['red_carp', 'lotus_leaf'],
     themeColor: '#5E9A78',
@@ -160,16 +166,17 @@ export const POEMS: Record<PoemId, PoemConfig> = {
     grade: 1,
     semester: '下册',
     sourceUrl: TEXTBOOKS.firstSpring,
-    readingUrl: 'https://www.pep.com.cn/xw/zt/hd/ywsd/sfsd/1x/201901/t20190103_1935013.shtml',
+    readingUrl: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/ynjxc/20231227/t20231227_526536289.html',
+    readingAudio: 'https://mediastorage.cnr.cn/record/video/cnr/CNRCDP/2023/1227/696aa6ce6d70f170364859075017040/696aa6ce6d70f170364859075017040.m3u8?auth=498a78793b910ee7c07305811a8432af',
+    reader: '林溪',
     textbookPage: 12,
-    reader: '董卿',
     introVoiceKey: 'chunxiao_intro',
     fullVoiceKey: 'chunxiao_full',
     lines: [
-      line('chunxiao_1', 'chunxiao_hint_1'),
-      line('chunxiao_2', 'chunxiao_hint_2'),
-      line('chunxiao_3', 'chunxiao_hint_3'),
-      line('chunxiao_4', 'chunxiao_hint_4'),
+      line('chunxiao_1', 'chunxiao_hint_1', [13.5, 16.8]),
+      line('chunxiao_2', 'chunxiao_hint_2', [16.87, 20.73]),
+      line('chunxiao_3', 'chunxiao_hint_3', [20.89, 24.14]),
+      line('chunxiao_4', 'chunxiao_hint_4', [24.3, 29]),
     ],
     rewardStickers: ['oriole', 'peach_blossom'],
     themeColor: '#F29398',
@@ -179,13 +186,16 @@ export const POEMS: Record<PoemId, PoemConfig> = {
   jingyesi: {
     id: 'jingyesi', title: '静夜思', dynastyAuthor: '唐 · 李白', grade: 1, semester: '下册',
     sourceUrl: TEXTBOOKS.firstSpring,
-    readingUrl: 'https://www.pep.com.cn/xw/zt/hd/ywsd/sfsd/1x/201901/t20190103_1934932.shtml',
-    textbookPage: 39,
+    readingUrl: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/ynjxc/20181214/t20181214_524450239.html',
+    readingAudio: 'https://cnvod.cnr.cn/audio2017/ondemand/media/1100/201812/5C08E58D-AD48-4B9D-B1E2-3D830A141C1A_2018-12-0617_02_14_0.m4a',
     reader: '贾际',
+    textbookPage: 39,
     introVoiceKey: 'jingyesi_intro', fullVoiceKey: 'jingyesi_full',
     lines: [
-      line('jingyesi_1', 'jingyesi_hint_1'), line('jingyesi_2', 'jingyesi_hint_2'),
-      line('jingyesi_3', 'jingyesi_hint_3'), line('jingyesi_4', 'jingyesi_hint_4'),
+      line('jingyesi_1', 'jingyesi_hint_1', [20.12, 23.7]),
+      line('jingyesi_2', 'jingyesi_hint_2', [24.84, 28.84]),
+      line('jingyesi_3', 'jingyesi_hint_3', [30.4, 33.56]),
+      line('jingyesi_4', 'jingyesi_hint_4', [34.57, 40.05]),
     ],
     rewardStickers: ['moonlight', 'hometown_window'],
     themeColor: '#637E97', accentColor: '#D9C18C', bgGradient: ['#E4ECF0', '#D3DDE5'],
@@ -193,11 +203,16 @@ export const POEMS: Record<PoemId, PoemConfig> = {
   xiaochi: {
     id: 'xiaochi', title: '小池', dynastyAuthor: '宋 · 杨万里', grade: 1, semester: '下册',
     sourceUrl: TEXTBOOKS.firstSpring,
+    readingUrl: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/ynjxc/20231223/t20231223_526532344.html',
+    readingAudio: 'https://mediastorage.cnr.cn/record/video/cnr/CNRCDP/2023/1220/f47d4910518ef1703064878992805469/f47d4910518ef1703064878992805469.m3u8?auth=6600ef8dbf498dcc292fb1be66e47f0d',
+    reader: '肖玉',
     textbookPage: 62,
     introVoiceKey: 'xiaochi_intro', fullVoiceKey: 'xiaochi_full',
     lines: [
-      line('xiaochi_1', 'xiaochi_hint_1'), line('xiaochi_2', 'xiaochi_hint_2'),
-      line('xiaochi_3', 'xiaochi_hint_3'), line('xiaochi_4', 'xiaochi_hint_4'),
+      line('xiaochi_1', 'xiaochi_hint_1', [18.14, 23.17]),
+      line('xiaochi_2', 'xiaochi_hint_2', [23.64, 29.23]),
+      line('xiaochi_3', 'xiaochi_hint_3', [30.36, 35.02]),
+      line('xiaochi_4', 'xiaochi_hint_4', [35.42, 41.3]),
     ],
     rewardStickers: ['dragonfly', 'lotus_bud'],
     themeColor: '#529785', accentColor: '#CF805F', bgGradient: ['#EFF3DF', '#CDE4D6'],
@@ -205,13 +220,16 @@ export const POEMS: Record<PoemId, PoemConfig> = {
   dengquelou: {
     id: 'dengquelou', title: '登鹳雀楼', dynastyAuthor: '唐 · 王之涣', grade: 2, semester: '上册',
     sourceUrl: TEXTBOOKS.secondAutumn,
-    readingUrl: 'https://www.pep.com.cn/xw/zt/hd/ywsd/sfsd/2s/201807/t20180702_1926066.shtml',
-    textbookPage: 39,
+    readingUrl: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/enjsc/20180513/t20180513_524231244.html',
+    readingAudio: 'https://cnvod.cnr.cn/audio2017/ondemand/media/1100/201805/5AF54818-1BD4-4219-87A5-2A830A141C1A_2018-05-1115_39_45_0.m4a',
     reader: '忠诚',
+    textbookPage: 39,
     introVoiceKey: 'dengquelou_intro', fullVoiceKey: 'dengquelou_full',
     lines: [
-      line('dengquelou_1', 'dengquelou_hint_1'), line('dengquelou_2', 'dengquelou_hint_2'),
-      line('dengquelou_3', 'dengquelou_hint_3'), line('dengquelou_4', 'dengquelou_hint_4'),
+      line('dengquelou_1', 'dengquelou_hint_1', [16.55, 19.84]),
+      line('dengquelou_2', 'dengquelou_hint_2', [20.08, 24.18]),
+      line('dengquelou_3', 'dengquelou_hint_3', [24.56, 27.57]),
+      line('dengquelou_4', 'dengquelou_hint_4', [27.72, 31.36]),
     ],
     rewardStickers: ['sunset', 'stork_tower'],
     themeColor: '#C28952', accentColor: '#AE5144', bgGradient: ['#FAE6D3', '#ECD0A7'],
@@ -219,11 +237,16 @@ export const POEMS: Record<PoemId, PoemConfig> = {
   yongliu: {
     id: 'yongliu', title: '咏柳', dynastyAuthor: '唐 · 贺知章', grade: 2, semester: '下册',
     sourceUrl: TEXTBOOKS.secondSpring,
+    readingUrl: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/erx/20190919/t20190919_524783277.html',
+    readingAudio: 'https://cnvod.cnr.cn/audio2017/ondemand/media/1100/201909/5D789E8C-7214-4BB6-A309-21400A141C1A_2019-09-1115_06_24_0.m4a',
+    reader: '肖玉',
     textbookPage: 1,
     introVoiceKey: 'yongliu_intro', fullVoiceKey: 'yongliu_full',
     lines: [
-      line('yongliu_1', 'yongliu_hint_1'), line('yongliu_2', 'yongliu_hint_2'),
-      line('yongliu_3', 'yongliu_hint_3'), line('yongliu_4', 'yongliu_hint_4'),
+      line('yongliu_1', 'yongliu_hint_1', [12.42, 17.04]),
+      line('yongliu_2', 'yongliu_hint_2', [17.16, 22.35]),
+      line('yongliu_3', 'yongliu_hint_3', [22.94, 26.78]),
+      line('yongliu_4', 'yongliu_hint_4', [26.84, 32.37]),
     ],
     rewardStickers: ['willow_tree', 'spring_scissors'],
     themeColor: '#7F985A', accentColor: '#BE9655', bgGradient: ['#F4F2DB', '#DEE7C7'],
@@ -231,3 +254,13 @@ export const POEMS: Record<PoemId, PoemConfig> = {
 };
 
 export const POEM_LIST: PoemConfig[] = Object.values(POEMS);
+
+export const TEXTBOOK_CLIPS = new Map<VoiceKey, ReadingClip>();
+for (const poem of POEM_LIST) {
+  const url = poem.readingAudio;
+  for (const { voiceKey, verses } of poem.lines) {
+    TEXTBOOK_CLIPS.set(voiceKey, { url, start: verses[0].start, end: verses[verses.length - 1].end });
+  }
+  const verses = poem.lines.flatMap((item) => item.verses);
+  TEXTBOOK_CLIPS.set(poem.fullVoiceKey, { url, start: verses[0].start, end: verses[verses.length - 1].end });
+}

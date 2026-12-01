@@ -1,7 +1,10 @@
 import { voiceClipUrl } from '../utils/assetUrls';
 import { VOICE_MANIFEST, type VoiceKey } from '../data/voiceManifest';
+import { TEXTBOOK_CLIPS } from '../data/poems';
+import type { ReadingClip } from '../types';
 import { getParentVoice } from '../storage/parentVoiceDb';
 import { soundEngine } from './soundEngine';
+import { textbookPlayer, type ReadingResult } from './textbookPlayer';
 
 class VoiceManager {
   private playToken = 0;
@@ -9,6 +12,8 @@ class VoiceManager {
   private activeObjectUrl: string | null = null;
   private activeTimer: number | null = null;
   private activeResolve: (() => void) | null = null;
+  private retryReadingAfter = new Map<string, number>();
+  public onReadingFallback?: () => void;
 
   public stopSpeech(): void {
     this.playToken += 1;
@@ -16,6 +21,7 @@ class VoiceManager {
   }
 
   private cleanupCurrent(resolvePending: boolean): void {
+    textbookPlayer.stop();
     if (this.activeTimer !== null) {
       window.clearTimeout(this.activeTimer);
       this.activeTimer = null;
@@ -52,6 +58,17 @@ class VoiceManager {
     }
   }
 
+  // In the demonstration dialog, the selected reader must match the voice heard.
+  public async listenToTextbook(clip: ReadingClip, onTime?: (seconds: number) => void): Promise<ReadingResult> {
+    this.stopSpeech();
+    const token = this.playToken;
+    soundEngine.duckBgm(true);
+    const result = await textbookPlayer.play(clip, onTime);
+    if (token === this.playToken) soundEngine.duckBgm(false);
+    if (result === 'ended') this.retryReadingAfter.delete(clip.url);
+    return result;
+  }
+
   public async speak(key: VoiceKey): Promise<void> {
     this.playToken += 1;
     const myToken = this.playToken;
@@ -62,7 +79,6 @@ class VoiceManager {
 
     soundEngine.duckBgm(true);
 
-    // 1. Check IndexedDB for custom parent recording
     const parentBlob = await getParentVoice(key);
     if (myToken !== this.playToken) return;
 
@@ -72,11 +88,26 @@ class VoiceManager {
       if (played || myToken !== this.playToken) return;
     }
 
-    // 2. Try pre-generated local MP3 asset
+    const clip = TEXTBOOK_CLIPS.get(key);
+    if (clip) {
+      if (navigator.onLine && Date.now() >= (this.retryReadingAfter.get(clip.url) ?? 0)) {
+        soundEngine.duckBgm(true);
+        const result = await textbookPlayer.play(clip);
+        if (myToken !== this.playToken) return;
+        if (result !== 'failed') {
+          soundEngine.duckBgm(false);
+          return;
+        }
+        this.retryReadingAfter.set(clip.url, Date.now() + 30_000);
+      }
+      this.onReadingFallback?.();
+    }
+
+    // Game directions and the offline backup are bundled with the game.
+    soundEngine.duckBgm(true);
     const mp3Played = await this.playAudioUrl(voiceClipUrl(key), myToken, safetyMs, false);
     if (mp3Played || myToken !== this.playToken) return;
 
-    // 3. Fallback to browser Web Speech Synthesis with strict timeout
     await this.playSpeechSynthesis(text, myToken, safetyMs);
   }
 
