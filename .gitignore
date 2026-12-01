@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tsbuildinfo
+__pycache__/
+*.mp3.tmp
+.env
+.env.*
+*.log

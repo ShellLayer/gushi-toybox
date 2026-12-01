@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAF3E3" />
+      <stop offset="100%" stop-color="#E7F3EE" />
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9AD6CF" />
+      <stop offset="100%" stop-color="#74C0BC" />
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)" />
+  <circle cx="188" cy="64" r="24" fill="#F5CE5B" opacity="0.85" />
+  <path d="M16 172 Q80 152 140 172 T240 168 L240 232 Q128 244 16 232 Z" fill="url(#water)" />
+  <ellipse cx="128" cy="184" rx="54" ry="12" fill="#FFFDF8" opacity="0.55" />
+  <!-- Cute White Goose -->
+  <g transform="translate(128,144)">
+    <ellipse cx="4" cy="16" rx="44" ry="28" fill="#FFFDF9" stroke="#E5DEC9" stroke-width="4" />
+    <path d="M-24 6 Q-34 -34 -18 -48 Q-6 -56 2 -44 Q8 -34 -2 -16 Q-4 2 -4 10" fill="#FFFDF9" stroke="#E5DEC9" stroke-width="4" stroke-linecap="round" />
+    <circle cx="-12" cy="-42" r="14" fill="#FFFDF9" />
+    <path d="M-24 -42 Q-38 -40 -36 -33 Q-33 -28 -22 -33 Z" fill="#F08B49" />
+    <circle cx="-16" cy="-45" r="3" fill="#3B342E" />
+    <circle cx="-8" cy="-38" r="4" fill="#F29398" opacity="0.7" />
+    <path d="M-4 12 Q22 4 36 14 Q22 28 -2 22 Z" fill="#F7F1E1" />
+  </g>
+  <!-- Pink Lotus -->
+  <g transform="translate(194,162)">
+    <ellipse cx="0" cy="14" rx="22" ry="7" fill="#5E9A78" />
+    <path d="M0 -18 Q-14 -4 -8 10 L8 10 Q14 -4 0 -18 Z" fill="#F29398" />
+    <path d="M-12 -10 Q-20 4 -6 10 L0 6 Z" fill="#F6B4B8" />
+    <path d="M12 -10 Q20 4 6 10 L0 6 Z" fill="#F6B4B8" />
+  </g>
+</svg>

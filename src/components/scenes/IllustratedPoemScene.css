@@ -1,0 +1,212 @@
+.illustrated-poem {
+  --ink: #534030;
+  --seal: #984d38;
+  --paper: #fff7de;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #f1e7cf;
+}
+
+.illustrated-poem[data-poem="jingyesi"] { --ink: #253d50; --seal: #435870; --paper: #f8f5db; }
+.illustrated-poem[data-poem="xiaochi"] { --ink: #274e48; --seal: #376d61; }
+.illustrated-poem[data-poem="yongliu"] { --ink: #384f35; --seal: #557340; }
+
+.illustrated-poem__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.illustrated-poem__target {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: clamp(60px, 10%, 112px);
+  aspect-ratio: 1;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  background: transparent;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.illustrated-poem__target:focus-visible {
+  outline: 3px solid var(--paper);
+  box-shadow: 0 0 0 5px var(--ink);
+}
+
+.illustrated-poem__target::before {
+  content: '';
+  position: absolute;
+  inset: 15%;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #594b344d, inset 0 0 0 1px #594b344d;
+}
+
+.illustrated-poem__seal {
+  position: absolute;
+  left: 75%;
+  top: 76%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: clamp(28px, 3.3vw, 36px);
+  aspect-ratio: 1;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--seal);
+  box-shadow: 0 2px 8px #25251662, inset 0 0 0 2px #fff5d84a;
+  color: var(--paper);
+}
+
+.illustrated-poem__seal svg { width: 54%; height: 54%; }
+
+.illustrated-poem__target::after {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border: 2px solid var(--paper);
+  border-radius: inherit;
+  animation: poem-ink-pulse 2s ease-out infinite;
+}
+
+.illustrated-poem__target[data-revealed] { cursor: default; }
+.illustrated-poem__target[data-revealed] .illustrated-poem__seal,
+.illustrated-poem__target[data-revealed]::before,
+.illustrated-poem__target[data-revealed]::after {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.illustrated-poem__response {
+  position: absolute;
+  z-index: 2;
+  width: clamp(92px, 15%, 156px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.illustrated-poem__response::before, .illustrated-poem__response::after {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+}
+
+.illustrated-poem[data-effect="glow"] .illustrated-poem__response::before,
+.illustrated-poem[data-effect="rise"] .illustrated-poem__response::before,
+.illustrated-poem[data-effect="fall"] .illustrated-poem__response::before {
+  background: radial-gradient(ellipse, #fff9da 0%, #f7dc8999 26%, transparent 70%);
+  animation: poem-ink-glow 1.6s ease-out both;
+}
+
+.illustrated-poem[data-effect="rise"] .illustrated-poem__response::before {
+  animation-name: poem-ink-rise;
+}
+.illustrated-poem[data-effect="fall"] .illustrated-poem__response::before {
+  animation-name: poem-ink-fall;
+}
+.illustrated-poem[data-effect="ripple"] .illustrated-poem__response::before,
+.illustrated-poem[data-effect="ripple"] .illustrated-poem__response::after {
+  border: 2px solid #fffbe0;
+  animation: poem-ink-ripple 1.25s ease-out both;
+}
+.illustrated-poem[data-effect="ripple"] .illustrated-poem__response::after { animation-delay: 240ms; }
+.illustrated-poem[data-effect="vista"] .illustrated-poem__art {
+  animation: poem-ink-vista 2s ease-out both;
+}
+.illustrated-poem[data-poem="dengquelou"][data-step="3"][data-effect="rise"] .illustrated-poem__art {
+  animation: poem-ink-climb 1.7s ease-in-out both;
+}
+.illustrated-poem__response > svg {
+  position: absolute;
+  left: 44%;
+  top: 32%;
+  width: 22%;
+  height: 22%;
+  fill: #bdd098;
+  stroke: #547044;
+  stroke-width: 1.4;
+  opacity: 0;
+  animation: poem-ink-leaf 1.5s ease-out both;
+}
+.illustrated-poem__response > svg:nth-child(2) { top: 48%; left: 24%; animation-delay: 140ms; }
+.illustrated-poem__response > svg:nth-child(3) { top: 15%; left: 59%; animation-delay: 220ms; }
+
+.illustrated-poem__caption {
+  position: absolute;
+  bottom: clamp(8px, 3.7%, 30px);
+  left: 50%;
+  z-index: 24;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  max-width: 92%;
+  padding: .52em 1.15em;
+  border: 1px solid #fff6d5;
+  border-radius: 3px 12px 4px 10px;
+  box-shadow: 0 2px 8px #2925192b, inset 0 0 0 2px #a6864821;
+  background: #fff9e9f5;
+  color: var(--ink);
+  font-family: "STKaiti", "KaiTi", "Songti SC", "SimSun", serif;
+  font-size: clamp(13px, 1.9vw, 21px);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.illustrated-poem__caption svg { flex-shrink: 0; color: var(--seal); }
+
+@keyframes poem-ink-pulse {
+  0% { opacity: .9; transform: scale(.96); }
+  85%, 100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes poem-ink-glow {
+  0% { opacity: 0; transform: scale(.6); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+@keyframes poem-ink-rise {
+  0% { opacity: .9; transform: translateY(20%) scale(.8); }
+  100% { opacity: 0; transform: translateY(-65%) scale(1.5); }
+}
+@keyframes poem-ink-fall {
+  0% { opacity: .95; transform: translateY(-28%) scale(1.25); }
+  100% { opacity: 0; transform: translateY(70%) scale(.85); }
+}
+@keyframes poem-ink-ripple {
+  0% { opacity: .95; transform: scale(.45, .16); }
+  100% { opacity: 0; transform: scale(2.6, .72); }
+}
+@keyframes poem-ink-vista {
+  0% { transform: scale(1.055); }
+  100% { transform: scale(1); }
+}
+@keyframes poem-ink-climb {
+  0% { transform: scale(1.055) translateY(-2%); }
+  100% { transform: scale(1.045) translateY(2%); }
+}
+@keyframes poem-ink-leaf {
+  0% { opacity: 0; transform: translate(-45%, -25%) rotate(-25deg); }
+  22% { opacity: 1; }
+  100% { opacity: 0; transform: translate(210%, 80%) rotate(50deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .illustrated-poem *, .illustrated-poem *::before, .illustrated-poem *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

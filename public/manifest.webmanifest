@@ -1,0 +1,19 @@
+{
+  "name": "古诗小乐园",
+  "short_name": "古诗小乐园",
+  "description": "小学一、二年级古诗 · 国风有声互动绘本",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#FAF3E3",
+  "theme_color": "#FAF3E3",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

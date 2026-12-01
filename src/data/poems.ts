@@ -1,0 +1,233 @@
+import type { PoemConfig, PoemId, PoemLine, StickerDef, StickerId } from '../types';
+import { VOICE_MANIFEST, type VoiceKey } from './voiceManifest';
+
+const textbookDetail = 'https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&catalogType=tchMaterial&subCatalog=dzjc&contentId=';
+const TEXTBOOKS = {
+  firstAutumn: textbookDetail + '1c73b348-e8b6-47d6-84b0-6dbacbe28268',
+  firstSpring: textbookDetail + 'b87e153f-a64c-451a-aa6c-6ed9ac7d6821',
+  secondAutumn: textbookDetail + '2ce8f153-7bff-4c97-b6db-9aac414fea19',
+  secondSpring: textbookDetail + '0f93b83e-b3c2-4a5d-8acd-ea460ab962d4',
+};
+
+function line(voiceKey: VoiceKey, hintKey: VoiceKey): PoemLine {
+  return { text: VOICE_MANIFEST[voiceKey], voiceKey, hintKey };
+}
+
+export const STICKERS: Record<StickerId, StickerDef> = {
+  goose: {
+    id: 'goose',
+    name: '大白鹅',
+    poemId: 'yonge',
+    voiceKey: 'yonge_1',
+    soundType: 'goose',
+    defaultX: 250,
+    defaultY: 420,
+  },
+  lotus_flower: {
+    id: 'lotus_flower',
+    name: '粉荷花',
+    poemId: 'yonge',
+    voiceKey: 'yonge_4',
+    soundType: 'water',
+    defaultX: 430,
+    defaultY: 465,
+  },
+  red_carp: {
+    id: 'red_carp',
+    name: '小红鲤',
+    poemId: 'jiangnan',
+    voiceKey: 'jiangnan_2',
+    soundType: 'water',
+    defaultX: 600,
+    defaultY: 445,
+  },
+  lotus_leaf: {
+    id: 'lotus_leaf',
+    name: '碧荷叶',
+    poemId: 'jiangnan',
+    voiceKey: 'jiangnan_1',
+    soundType: 'pentatonic',
+    defaultX: 760,
+    defaultY: 425,
+  },
+  oriole: {
+    id: 'oriole',
+    name: '小黄鹂',
+    poemId: 'chunxiao',
+    voiceKey: 'chunxiao_2',
+    soundType: 'bird',
+    defaultX: 340,
+    defaultY: 235,
+  },
+  peach_blossom: {
+    id: 'peach_blossom',
+    name: '桃花枝',
+    poemId: 'chunxiao',
+    voiceKey: 'chunxiao_4',
+    soundType: 'wind',
+    defaultX: 685,
+    defaultY: 225,
+  },
+  moonlight: {
+    id: 'moonlight', name: '一轮明月', poemId: 'jingyesi', voiceKey: 'jingyesi_3',
+    soundType: 'pentatonic', defaultX: 190, defaultY: 180,
+  },
+  hometown_window: {
+    id: 'hometown_window', name: '故乡的窗', poemId: 'jingyesi', voiceKey: 'jingyesi_4',
+    soundType: 'wind', defaultX: 820, defaultY: 185,
+  },
+  dragonfly: {
+    id: 'dragonfly', name: '小蜻蜓', poemId: 'xiaochi', voiceKey: 'xiaochi_4',
+    soundType: 'pentatonic', defaultX: 435, defaultY: 235,
+  },
+  lotus_bud: {
+    id: 'lotus_bud', name: '嫩荷尖', poemId: 'xiaochi', voiceKey: 'xiaochi_3',
+    soundType: 'water', defaultX: 840, defaultY: 395,
+  },
+  sunset: {
+    id: 'sunset', name: '落日', poemId: 'dengquelou', voiceKey: 'dengquelou_1',
+    soundType: 'pentatonic', defaultX: 630, defaultY: 165,
+  },
+  stork_tower: {
+    id: 'stork_tower', name: '鹳雀楼', poemId: 'dengquelou', voiceKey: 'dengquelou_4',
+    soundType: 'wind', defaultX: 150, defaultY: 320,
+  },
+  willow_tree: {
+    id: 'willow_tree', name: '碧玉柳', poemId: 'yongliu', voiceKey: 'yongliu_1',
+    soundType: 'wind', defaultX: 720, defaultY: 320,
+  },
+  spring_scissors: {
+    id: 'spring_scissors', name: '春风剪刀', poemId: 'yongliu', voiceKey: 'yongliu_4',
+    soundType: 'pentatonic', defaultX: 450, defaultY: 335,
+  },
+};
+
+export const STICKER_LIST: StickerDef[] = Object.values(STICKERS);
+
+export const POEMS: Record<PoemId, PoemConfig> = {
+  yonge: {
+    id: 'yonge',
+    title: '咏鹅',
+    dynastyAuthor: '唐 · 骆宾王',
+    grade: 1,
+    semester: '上册',
+    sourceUrl: TEXTBOOKS.firstAutumn,
+    readingUrl: 'https://www.pep.com.cn/xw/zt/hd/ywsd/sfsd/1s/201901/t20190103_1934804.shtml',
+    textbookPage: 16,
+    reader: '李辉',
+    introVoiceKey: 'yonge_intro',
+    fullVoiceKey: 'yonge_full',
+    lines: [
+      line('yonge_1', 'yonge_hint_1'),
+      line('yonge_2', 'yonge_hint_2'),
+      line('yonge_3', 'yonge_hint_3'),
+      line('yonge_4', 'yonge_hint_4'),
+    ],
+    rewardStickers: ['goose', 'lotus_flower'],
+    themeColor: '#74C0BC',
+    accentColor: '#E56B55',
+    bgGradient: ['#F9F6E8', '#DCEEE8'],
+  },
+  jiangnan: {
+    id: 'jiangnan',
+    title: '江南',
+    dynastyAuthor: '汉乐府',
+    grade: 1,
+    semester: '上册',
+    sourceUrl: TEXTBOOKS.firstAutumn,
+    readingUrl: 'https://www.pep.com.cn/xw/zt/hd/ywsd/sfsd/1s/201807/t20180702_1926100.shtml',
+    textbookPage: 62,
+    reader: '马宗武',
+    introVoiceKey: 'jiangnan_intro',
+    fullVoiceKey: 'jiangnan_full_v2',
+    lines: [
+      line('jiangnan_1', 'jiangnan_hint_1'),
+      line('jiangnan_between', 'jiangnan_hint_between'),
+      line('jiangnan_2', 'jiangnan_hint_fish'),
+      line('jiangnan_3', 'jiangnan_hint_fish'),
+      line('jiangnan_4', 'jiangnan_hint_fish'),
+      line('jiangnan_5', 'jiangnan_hint_fish'),
+    ],
+    rewardStickers: ['red_carp', 'lotus_leaf'],
+    themeColor: '#5E9A78',
+    accentColor: '#F29398',
+    bgGradient: ['#F7F4E4', '#D7ECE1'],
+  },
+  chunxiao: {
+    id: 'chunxiao',
+    title: '春晓',
+    dynastyAuthor: '唐 · 孟浩然',
+    grade: 1,
+    semester: '下册',
+    sourceUrl: TEXTBOOKS.firstSpring,
+    readingUrl: 'https://www.pep.com.cn/xw/zt/hd/ywsd/sfsd/1x/201901/t20190103_1935013.shtml',
+    textbookPage: 12,
+    reader: '董卿',
+    introVoiceKey: 'chunxiao_intro',
+    fullVoiceKey: 'chunxiao_full',
+    lines: [
+      line('chunxiao_1', 'chunxiao_hint_1'),
+      line('chunxiao_2', 'chunxiao_hint_2'),
+      line('chunxiao_3', 'chunxiao_hint_3'),
+      line('chunxiao_4', 'chunxiao_hint_4'),
+    ],
+    rewardStickers: ['oriole', 'peach_blossom'],
+    themeColor: '#F29398',
+    accentColor: '#F5CE5B',
+    bgGradient: ['#FDF5EC', '#F9E6E2'],
+  },
+  jingyesi: {
+    id: 'jingyesi', title: '静夜思', dynastyAuthor: '唐 · 李白', grade: 1, semester: '下册',
+    sourceUrl: TEXTBOOKS.firstSpring,
+    readingUrl: 'https://www.pep.com.cn/xw/zt/hd/ywsd/sfsd/1x/201901/t20190103_1934932.shtml',
+    textbookPage: 39,
+    reader: '贾际',
+    introVoiceKey: 'jingyesi_intro', fullVoiceKey: 'jingyesi_full',
+    lines: [
+      line('jingyesi_1', 'jingyesi_hint_1'), line('jingyesi_2', 'jingyesi_hint_2'),
+      line('jingyesi_3', 'jingyesi_hint_3'), line('jingyesi_4', 'jingyesi_hint_4'),
+    ],
+    rewardStickers: ['moonlight', 'hometown_window'],
+    themeColor: '#637E97', accentColor: '#D9C18C', bgGradient: ['#E4ECF0', '#D3DDE5'],
+  },
+  xiaochi: {
+    id: 'xiaochi', title: '小池', dynastyAuthor: '宋 · 杨万里', grade: 1, semester: '下册',
+    sourceUrl: TEXTBOOKS.firstSpring,
+    textbookPage: 62,
+    introVoiceKey: 'xiaochi_intro', fullVoiceKey: 'xiaochi_full',
+    lines: [
+      line('xiaochi_1', 'xiaochi_hint_1'), line('xiaochi_2', 'xiaochi_hint_2'),
+      line('xiaochi_3', 'xiaochi_hint_3'), line('xiaochi_4', 'xiaochi_hint_4'),
+    ],
+    rewardStickers: ['dragonfly', 'lotus_bud'],
+    themeColor: '#529785', accentColor: '#CF805F', bgGradient: ['#EFF3DF', '#CDE4D6'],
+  },
+  dengquelou: {
+    id: 'dengquelou', title: '登鹳雀楼', dynastyAuthor: '唐 · 王之涣', grade: 2, semester: '上册',
+    sourceUrl: TEXTBOOKS.secondAutumn,
+    readingUrl: 'https://www.pep.com.cn/xw/zt/hd/ywsd/sfsd/2s/201807/t20180702_1926066.shtml',
+    textbookPage: 39,
+    reader: '忠诚',
+    introVoiceKey: 'dengquelou_intro', fullVoiceKey: 'dengquelou_full',
+    lines: [
+      line('dengquelou_1', 'dengquelou_hint_1'), line('dengquelou_2', 'dengquelou_hint_2'),
+      line('dengquelou_3', 'dengquelou_hint_3'), line('dengquelou_4', 'dengquelou_hint_4'),
+    ],
+    rewardStickers: ['sunset', 'stork_tower'],
+    themeColor: '#C28952', accentColor: '#AE5144', bgGradient: ['#FAE6D3', '#ECD0A7'],
+  },
+  yongliu: {
+    id: 'yongliu', title: '咏柳', dynastyAuthor: '唐 · 贺知章', grade: 2, semester: '下册',
+    sourceUrl: TEXTBOOKS.secondSpring,
+    textbookPage: 1,
+    introVoiceKey: 'yongliu_intro', fullVoiceKey: 'yongliu_full',
+    lines: [
+      line('yongliu_1', 'yongliu_hint_1'), line('yongliu_2', 'yongliu_hint_2'),
+      line('yongliu_3', 'yongliu_hint_3'), line('yongliu_4', 'yongliu_hint_4'),
+    ],
+    rewardStickers: ['willow_tree', 'spring_scissors'],
+    themeColor: '#7F985A', accentColor: '#BE9655', bgGradient: ['#F4F2DB', '#DEE7C7'],
+  },
+};
+
+export const POEM_LIST: PoemConfig[] = Object.values(POEMS);
