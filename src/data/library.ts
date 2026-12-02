@@ -29,7 +29,8 @@ export function recording(entry: LibraryEntry) {
     const verses = game.lines.flatMap(line => line.verses);
     return { url: game.readingAudio, start: verses[0].start, end: verses[verses.length - 1].end, type: 'official' as const };
   }
-  if (entry.audioSrc) return { url: entry.audioSrc, start: 0, end: Infinity, type: 'official' as const };
+  if (entry.audioSrc) return { url: entry.audioSrc, start: 0, end: Infinity,
+    type: entry.readingProvider ? 'supplement' as const : 'official' as const };
   return auxiliaryClip(entry);
 }
 

@@ -51,7 +51,10 @@ export const library3: LibraryEntry[] = [
   {
     ...upper,
     kind: '背诵篇段', title: '秋天的雨',
-    passage: { label: '第2自然段' },
+    passage: { label: '第2自然段', ranges: [{ start: 23.44, end: 89.85 }] },
+    readingProvider: '语文朗读宝',
+    audioPage: 'https://yw.suyang123.com/xiaoxue/sannianji/565_langdu.html',
+    audioSrc: 'https://ywld-1315558954.51jiaoxi.com/yw-static/lesson/ar_audio/aab02d7c813d18afc8c66169cfeabf25.mp3',
     location: '第6课 · 第19–20页',
     scope: '背诵第2自然段，描写秋雨给树叶、田野、果树和菊花带来的颜色。背诵要求见第20页。',
   },
@@ -109,7 +112,10 @@ export const library3: LibraryEntry[] = [
   {
     ...upper,
     kind: '背诵篇段', title: '大自然的声音',
-    passage: { label: '第2、3自然段' },
+    passage: { label: '第2、3自然段', ranges: [{ start: 8.2, end: 113.18 }] },
+    readingProvider: '语文朗读宝',
+    audioPage: 'https://yw.suyang123.com/xiaoxue/sannianji/629_langdu.html',
+    audioSrc: 'https://ywld-1315558954.51jiaoxi.com/yw-static/lesson/1/145366-145488.mp3',
     location: '第21课 · 第86–87页',
     scope: '背诵第2、3自然段。第2段写风，第3段写水。两段正文在第86页，背诵要求在第87页。',
     audioPage: 'https://tv.cctv.com/2022/07/29/VIDEWVmjMKlAwRsTgkkoWMqT220729.shtml',

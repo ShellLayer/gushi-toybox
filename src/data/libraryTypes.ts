@@ -14,7 +14,8 @@ export interface LibraryEntry {
   source: string;
   audioPage?: string;
   audioSrc?: string;
-  passage?: { label: string; official?: { start: number; end: number }[] };
+  readingProvider?: string;
+  passage?: { label: string; ranges?: { start: number; end: number }[] };
   editionNote?: string;
   scope?: string;
   gameId?: PoemId;

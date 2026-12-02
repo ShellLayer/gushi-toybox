@@ -30,7 +30,10 @@ export const library4: LibraryEntry[] = [
   {
     ...upper,
     kind: '背诵篇段', title: '观潮',
-    passage: { label: '第3、4自然段' },
+    passage: { label: '第3、4自然段', ranges: [{ start: 72.6, end: 143.65 }] },
+    readingProvider: '语文朗读宝',
+    audioPage: 'https://yw.suyang123.com/xiaoxue/sinianji/779_langdu.html',
+    audioSrc: 'https://ywld-1315558954.51jiaoxi.com/yw-static/lesson/ar_audio/a0ab1316e2c39fbf461e6458a640781a.mp3',
     location: '第1课 · 第2–4页',
     scope: '背诵第3、4自然段，依次写潮声传来、潮头由远及近。背诵要求见第4页。',
   },
