@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Headphones, Pause, Play, Volume2, X } from 'lucide-react';
 import { POEMS, POEM_LIST } from '../data/poems';
 import { voiceManager } from '../audio/voiceManager';
-import { textbookPlayer } from '../audio/textbookPlayer';
+import { readingFailureMessage, type ReadingFailure } from '../audio/textbookPlayer';
 import type { PoemId } from '../types';
 
 interface ReadingDialogProps {
@@ -17,7 +17,8 @@ export function ReadingDialog({ initialPoem, onClose }: ReadingDialogProps) {
   const [playing, setPlaying] = useState<'full' | number | null>(null);
   const [position, setPosition] = useState<number | null>(null);
   const [resumeAt, setResumeAt] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<ReadingFailure | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const poem = POEMS[poemId];
   const verses = poem.lines.flatMap((line) => line.verses);
@@ -44,14 +45,13 @@ export function ReadingDialog({ initialPoem, onClose }: ReadingDialogProps) {
     stop();
     setPoemId(id);
     setResumeAt(null);
-    setFailed(false);
+    setFailure(null);
   };
 
   const play = async (part: 'full' | number) => {
     if (part === playing) {
       if (part === 'full') {
-        const at = position === null ? verses[0].start : textbookPlayer.currentTime;
-        setResumeAt(at);
+        setResumeAt(position ?? resumeAt ?? verses[0].start);
       }
       stop();
       return;
@@ -60,14 +60,18 @@ export function ReadingDialog({ initialPoem, onClose }: ReadingDialogProps) {
     const start = part === 'full' ? (resumeAt ?? verses[0].start) : verses[part].start;
     const end = part === 'full' ? verses[verses.length - 1].end : verses[part].end;
     setPlaying(part);
-    setFailed(false);
+    setFailure(null);
+    setRetrying(false);
     setPosition(null);
     setResumeAt(null);
-    const result = await voiceManager.listenToTextbook({ url: poem.readingAudio, start, end }, setPosition);
+    const result = await voiceManager.listenToTextbook({ url: poem.readingAudio, start, end }, (now) => {
+      setPosition(now);
+      setRetrying(false);
+    }, () => setRetrying(true));
     if (request.current !== currentRequest) return;
     setPlaying(null);
     setPosition(null);
-    setFailed(result === 'failed');
+    setFailure(result.status === 'failed' ? result : null);
   };
 
   return (
@@ -111,14 +115,16 @@ export function ReadingDialog({ initialPoem, onClose }: ReadingDialogProps) {
           <a target="_blank" rel="noopener noreferrer" href={poem.readingUrl}
             onClick={() => { stop(); setResumeAt(null); }}>央广网原录音<ArrowUpRight size={14} /></a>
         </div>
-        {failed && <p className="reading-status" role="status">
-          教材录音暂时无法播放。可再点一次，或
+        {failure && <p className="reading-status" role="status">
+          {readingFailureMessage(failure)}。也可以
           <a target="_blank" rel="noopener noreferrer"
             href={`https://szyb.smartedu.cn/library/detail?contentType=assets_audio&contentId=${poem.museumRecordingId}&catalogType=library&subCatalog=Zxxywsfsdk&libraryId=18cd1ab4-5560-472f-953a-85de88736aa2`}>
             到中国语言文字数字博物馆听{poem.reader}的原录音
           </a>。
         </p>}
-        {playing !== null && position === null && <p className="reading-status" role="status">正在载入教材录音…</p>}
+        {playing !== null && (position === null || retrying) && <p className="reading-status" role="status">
+          {retrying ? '正在重新连接真人录音…' : '正在载入教材录音…'}
+        </p>}
       </div>
     </dialog>
   );

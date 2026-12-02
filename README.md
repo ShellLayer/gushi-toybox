@@ -1,10 +1,16 @@
 # 古诗小乐园
 
-[在线试玩](https://shelllayer.github.io/gushi-toybox/)
+[在线试玩](https://shelllayer.github.io/gushi-toybox/) · [课本诵读](https://shelllayer.github.io/gushi-toybox/?view=library)
 
 面向小学一至四年级的有声互动绘本。孩子在水墨画里找景物、做动作，听与画面对应的诗句，随后跟读全诗并领取贴纸。首页按年级选诗。教材版次、页码和配音来源见[教材与配音](./教材与配音.md)。
 
-## 已开放的十五首诗
+## 课本诵读
+
+按一至四年级上、下册查找篇目，可筛选古诗词、明确要求背诵的课文或段落、语文园地的日积月累，也可以按篇名查找。每篇标出教材位置和学习范围。手机上可以点「从这里开始听」，读过后可以逐句揭晓、把本篇记为已练习。课文篇段可按标明的自然段对照纸本或电子教材练习。练习记录和家长导入的配音保存在当前浏览器。
+
+有对应的真人示范时直接播放官方录音。遇到短暂的网络故障时，播放器会重新连接一次。诵读页也可手动重试或选择标明来源的辅助朗读。个别暂缺匹配示范的现代篇段提供课本入口和跟读提示。
+
+## 十五首互动诗画
 
 | 册次 | 关卡 | 玩法 |
 | --- | --- | --- |
@@ -61,4 +67,5 @@ npm run preview
 python -m pip install edge-tts
 python scripts/generate_tts.py
 python scripts/generate_tts.py --refresh welcome
+python scripts/generate_library_audio.py
 ```

@@ -4,7 +4,7 @@ import { TEXTBOOK_CLIPS } from '../data/poems';
 import type { ReadingClip } from '../types';
 import { getParentVoice } from '../storage/parentVoiceDb';
 import { soundEngine } from './soundEngine';
-import { textbookPlayer, type ReadingResult } from './textbookPlayer';
+import { textbookPlayer, type ReadingFailure, type ReadingResult } from './textbookPlayer';
 
 class VoiceManager {
   private playToken = 0;
@@ -12,8 +12,8 @@ class VoiceManager {
   private activeObjectUrl: string | null = null;
   private activeTimer: number | null = null;
   private activeResolve: (() => void) | null = null;
-  private retryReadingAfter = new Map<string, number>();
-  public onReadingFallback?: () => void;
+  private waitingForReading = false;
+  public onSceneReading?: (state: 'loading' | 'retrying' | ReadingFailure | null) => void;
 
   public stopSpeech(): void {
     this.playToken += 1;
@@ -22,6 +22,10 @@ class VoiceManager {
 
   private cleanupCurrent(resolvePending: boolean): void {
     textbookPlayer.stop();
+    if (this.waitingForReading) {
+      this.waitingForReading = false;
+      this.onSceneReading?.(null);
+    }
     if (this.activeTimer !== null) {
       window.clearTimeout(this.activeTimer);
       this.activeTimer = null;
@@ -59,14 +63,29 @@ class VoiceManager {
   }
 
   // In the demonstration dialog, the selected reader must match the voice heard.
-  public async listenToTextbook(clip: ReadingClip, onTime?: (seconds: number) => void): Promise<ReadingResult> {
+  public async listenToTextbook(clip: ReadingClip, onTime?: (seconds: number) => void, onRetry?: () => void): Promise<ReadingResult> {
     this.stopSpeech();
     const token = this.playToken;
     soundEngine.duckBgm(true);
-    const result = await textbookPlayer.play(clip, onTime);
+    const result = await this.playReading(clip, token, onTime, onRetry);
     if (token === this.playToken) soundEngine.duckBgm(false);
-    if (result === 'ended') this.retryReadingAfter.delete(clip.url);
     return result;
+  }
+
+  private async playReading(clip: ReadingClip, token: number, onTime?: (seconds: number) => void, onRetry?: () => void): Promise<ReadingResult> {
+    const fromNetwork = /^https?:\/\//i.test(clip.url);
+    if (fromNetwork && !navigator.onLine) return { status: 'failed', reason: 'offline', position: clip.start };
+
+    const result = await textbookPlayer.play(clip, onTime);
+    if (result.status !== 'failed' || token !== this.playToken || !fromNetwork || !navigator.onLine) return result;
+
+    const transient = result.reason === 'startup-timeout' || result.reason === 'interrupted'
+      || (result.reason === 'media' && result.position === clip.start)
+      || (result.reason === 'network' && (!result.httpStatus || result.httpStatus >= 500 || [408, 429].includes(result.httpStatus)));
+    if (!transient || result.position >= clip.end - 0.1) return result;
+
+    onRetry?.();
+    return textbookPlayer.play({ ...clip, start: result.position }, onTime);
   }
 
   public async speak(key: VoiceKey): Promise<void> {
@@ -90,17 +109,32 @@ class VoiceManager {
 
     const clip = TEXTBOOK_CLIPS.get(key);
     if (clip) {
-      if (navigator.onLine && Date.now() >= (this.retryReadingAfter.get(clip.url) ?? 0)) {
-        soundEngine.duckBgm(true);
-        const result = await textbookPlayer.play(clip);
+      soundEngine.duckBgm(true);
+      const announceWait = (state: 'loading' | 'retrying') => {
         if (myToken !== this.playToken) return;
-        if (result !== 'failed') {
-          soundEngine.duckBgm(false);
-          return;
-        }
-        this.retryReadingAfter.set(clip.url, Date.now() + 30_000);
+        this.waitingForReading = true;
+        this.onSceneReading?.(state);
+      };
+      const timer = window.setTimeout(() => announceWait('loading'), 950);
+      let heardRecording = false;
+      const result = await this.playReading(clip, myToken, () => {
+        clearTimeout(timer);
+        if (!heardRecording || this.waitingForReading) this.onSceneReading?.(null);
+        this.waitingForReading = false;
+        heardRecording = true;
+      }, () => {
+        clearTimeout(timer);
+        announceWait('retrying');
+      });
+      clearTimeout(timer);
+      if (myToken !== this.playToken) return;
+      this.waitingForReading = false;
+      if (result.status !== 'failed') {
+        this.onSceneReading?.(null);
+        soundEngine.duckBgm(false);
+        return;
       }
-      this.onReadingFallback?.();
+      this.onSceneReading?.(result);
     }
 
     // Game directions and the offline backup are bundled with the game.

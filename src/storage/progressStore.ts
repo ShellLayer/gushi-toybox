@@ -8,6 +8,7 @@ const DEFAULT_PROGRESS: ProgressState = {
   unlockedStickers: [],
   placedStickers: [],
   flowerCount: 0,
+  practisedReadings: [],
   settings: {
     limitMinutes: 15,
     bgmEnabled: true,
@@ -24,6 +25,8 @@ export function loadProgress(): ProgressState {
       unlockedStickers: Array.isArray(parsed.unlockedStickers) ? parsed.unlockedStickers : [],
       placedStickers: Array.isArray(parsed.placedStickers) ? parsed.placedStickers : [],
       flowerCount: typeof parsed.flowerCount === 'number' ? parsed.flowerCount : 0,
+      practisedReadings: Array.isArray(parsed.practisedReadings)
+        ? parsed.practisedReadings.filter((id): id is string => typeof id === 'string') : [],
       settings: {
         limitMinutes:
           typeof parsed.settings?.limitMinutes === 'number'
@@ -116,6 +119,7 @@ export function updatePlacedStickers(
 export function resetAllProgress(prev: ProgressState): ProgressState {
   const next: ProgressState = {
     ...structuredClone(DEFAULT_PROGRESS),
+    practisedReadings: [...prev.practisedReadings],
     settings: { ...prev.settings },
   };
   saveProgress(next);

@@ -17,11 +17,12 @@ interface HomeMapProps {
   progress: ProgressState;
   onSelectPoem: (poemId: PoemId) => void;
   onOpenGarden: () => void;
+  onOpenLibrary: () => void;
   onOpenParentGate: () => void;
 }
 
 export const HomeMap: React.FC<HomeMapProps> = ({
-  grade, onSelectGrade, progress, onSelectPoem, onOpenGarden, onOpenParentGate,
+  grade, onSelectGrade, progress, onSelectPoem, onOpenGarden, onOpenLibrary, onOpenParentGate,
 }) => {
   const [listening, setListening] = useState(false);
   const poems = POEM_LIST.filter((poem) => poem.grade === grade);
@@ -51,9 +52,14 @@ export const HomeMap: React.FC<HomeMapProps> = ({
           <p>{progress.flowerCount > 0
             ? `已读 ${progress.completedPoems.length} / ${POEM_LIST.length} 首 · 小红花 ${progress.flowerCount} 朵`
             : '听诗句，点一点画中的景物。'}</p>
-          <button className="library-read" type="button" onClick={() => startPoem(nextPoem.id)}>
-            <BookOpen size={18} />读《{nextPoem.title}》<ChevronRight size={17} />
-          </button>
+          <div className="home-reading-actions">
+            <button className="library-read" type="button" onClick={onOpenLibrary}>
+              <Headphones size={18} />课本诵读<ChevronRight size={17} />
+            </button>
+            <button className="home-adventure" type="button" onClick={() => startPoem(nextPoem.id)}>
+              <BookOpen size={18} />读《{nextPoem.title}》<ChevronRight size={17} />
+            </button>
+          </div>
         </div>
       </section>
       <section className="library-shelf" aria-label="按年级选诗">

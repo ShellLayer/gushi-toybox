@@ -1,20 +1,42 @@
 import type Hls from 'hls.js';
 import type { ReadingClip } from '../types';
 
-export type ReadingResult = 'ended' | 'stopped' | 'failed';
+type FailureReason = 'offline' | 'startup-timeout' | 'interrupted' | 'network' | 'media' | 'blocked' | 'unsupported';
+
+export type ReadingFailure = {
+  status: 'failed';
+  reason: FailureReason;
+  position: number;
+  httpStatus?: number;
+};
+
+export type ReadingResult = { status: 'ended' | 'stopped' } | ReadingFailure;
+
+const STARTUP_TIMEOUT_MS = 13_000;
+const STALL_TIMEOUT_MS = 8_000;
+
+const FAILURE_MESSAGES: Record<FailureReason, string> = {
+  offline: '当前没有网络连接',
+  'startup-timeout': '等候音源响应超时',
+  interrupted: '录音加载中断',
+  network: '音源网络请求失败',
+  media: '录音无法加载或解码',
+  blocked: '浏览器限制了播放，请手动点播放按钮',
+  unsupported: '浏览器暂时无法播放这种音频格式',
+};
+
+export function readingFailureMessage(failure: ReadingFailure): string {
+  return FAILURE_MESSAGES[failure.reason] + (failure.httpStatus ? `（HTTP ${failure.httpStatus}）` : '');
+}
 
 class TextbookPlayer {
   private audio: HTMLAudioElement | null = null;
   private source = '';
   private hls: Hls | null = null;
-  private finish: ((result: ReadingResult) => void) | null = null;
+  private finish: (() => void) | null = null;
 
   stop(): void {
-    this.finish?.('stopped');
-  }
-
-  get currentTime(): number {
-    return this.audio?.currentTime ?? 0;
+    this.finish?.();
   }
 
   play(clip: ReadingClip, onTime?: (seconds: number) => void): Promise<ReadingResult> {
@@ -27,7 +49,7 @@ class TextbookPlayer {
       let endTimer = 0;
       let watchdog = 0;
       let positioned = false;
-      let lastTime = -1;
+      let lastTime: number | undefined;
 
       const finish = (result: ReadingResult) => {
         if (signal.aborted) return;
@@ -37,14 +59,19 @@ class TextbookPlayer {
         audio.pause();
         audio.muted = true;
         this.finish = null;
-        if (result === 'failed') this.releaseSource(audio);
+        if (result.status === 'failed') this.releaseSource(audio);
         resolve(result);
       };
-      this.finish = finish;
+      const fail = (reason: FailureReason, httpStatus?: number) => {
+        finish({ status: 'failed', reason, position: lastTime ?? clip.start, httpStatus });
+      };
+      this.finish = () => finish({ status: 'stopped' });
 
       function keepAlive() {
         clearTimeout(watchdog);
-        watchdog = window.setTimeout(() => finish('failed'), 8500);
+        const started = lastTime !== undefined;
+        watchdog = window.setTimeout(() => fail(started ? 'interrupted' : 'startup-timeout'),
+          started ? STALL_TIMEOUT_MS : STARTUP_TIMEOUT_MS);
       }
 
       function trackPosition() {
@@ -52,39 +79,51 @@ class TextbookPlayer {
         const now = audio.currentTime;
         if (now < clip.start - 0.05) return;
         if (now >= clip.end - 0.025) {
-          finish('ended');
+          finish({ status: 'ended' });
           return;
         }
+        if (audio.paused || audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
         audio.muted = false;
         onTime?.(now);
-        if (now !== lastTime) keepAlive();
-        lastTime = now;
+        if (now !== lastTime) {
+          lastTime = now;
+          keepAlive();
+        }
         clearTimeout(endTimer);
         // timeupdate can be hundreds of milliseconds apart, longer than some verse breaks.
-        if (!audio.paused) endTimer = window.setTimeout(trackPosition, Math.max(25, (clip.end - now) * 1000));
+        if (Number.isFinite(clip.end)) {
+          endTimer = window.setTimeout(trackPosition, Math.max(25, (clip.end - now) * 1000 / audio.playbackRate));
+        }
       }
 
       function seekToVerse() {
         if (positioned || audio.readyState < HTMLMediaElement.HAVE_METADATA) return;
         positioned = true;
-        audio.currentTime = clip.start;
+        if (audio.currentTime !== clip.start) audio.currentTime = clip.start;
         trackPosition();
       }
 
       function startPlayback() {
         if (signal.aborted) return;
-        if (sameSource) seekToVerse();
-        void audio.play().catch(() => finish('failed'));
+        seekToVerse();
+        void audio.play().catch((error: DOMException) => {
+          if (error.name === 'NotAllowedError') fail('blocked');
+          else if (error.name === 'NotSupportedError') fail('unsupported');
+          else if (error.name !== 'AbortError') fail('media');
+        });
       }
 
       const events = { signal };
-      audio.muted = true;
+      audio.muted = clip.start > 0;
       audio.addEventListener('loadedmetadata', seekToVerse, events);
       audio.addEventListener('seeked', trackPosition, events);
       audio.addEventListener('timeupdate', trackPosition, events);
       audio.addEventListener('playing', trackPosition, events);
-      audio.addEventListener('error', () => finish('failed'), events);
-      audio.addEventListener('ended', () => finish(audio.currentTime >= clip.end - 0.1 ? 'ended' : 'failed'), events);
+      audio.addEventListener('error', () => fail(audio.error?.code === MediaError.MEDIA_ERR_NETWORK ? 'network' : 'media'), events);
+      audio.addEventListener('ended', () => {
+        if (!Number.isFinite(clip.end) || audio.currentTime >= clip.end - 0.1) finish({ status: 'ended' });
+        else fail('interrupted');
+      }, events);
       keepAlive();
 
       if (sameSource) {
@@ -93,26 +132,34 @@ class TextbookPlayer {
       }
       this.releaseSource(audio);
       this.source = clip.url;
-      if (!clip.url.includes('.m3u8') || audio.canPlayType('application/vnd.apple.mpegurl')) {
+      const nativeHls = audio.canPlayType('application/vnd.apple.mpegurl') !== '';
+      if (!clip.url.includes('.m3u8') || (nativeHls && /Apple/i.test(navigator.vendor))) {
         audio.src = clip.url;
         startPlayback();
         return;
       }
-      // Firefox and other browsers without native HLS use the same official playlist.
+      // HLS.js exposes the playlist/segment HTTP errors. Safari uses its native HLS player.
       void import('hls.js/light').then(({ default: Hls }) => {
         if (signal.aborted) return;
         if (!Hls.isSupported()) {
-          finish('failed');
+          if (!nativeHls) fail('unsupported');
+          else {
+            audio.src = clip.url;
+            startPlayback();
+          }
           return;
         }
         const hls = this.hls = new Hls({ startPosition: clip.start });
         hls.on(Hls.Events.ERROR, (_, data) => {
-          if (data.fatal && this.hls === hls) this.finish?.('failed');
+          if (!data.fatal || this.hls !== hls) return;
+          const status = data.response?.code;
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) fail('network', status && status >= 400 ? status : undefined);
+          else fail('media');
         });
+        hls.once(Hls.Events.MEDIA_ATTACHED, startPlayback);
         hls.loadSource(clip.url);
         hls.attachMedia(audio);
-        startPlayback();
-      }).catch(() => finish('failed'));
+      }).catch(() => fail('network'));
     });
   }
 

@@ -95,6 +95,7 @@ export interface ProgressState {
   unlockedStickers: StickerId[];
   placedStickers: PlacedSticker[];
   flowerCount: number;
+  practisedReadings: string[];
   settings: EyeCareSettings;
 }
 
@@ -107,6 +108,7 @@ export interface PoemSceneProps {
 
 export type AppScreen =
   | { kind: 'home' }
+  | { kind: 'library' }
   | { kind: 'poem'; poemId: PoemId }
   | { kind: 'mic'; poemId: PoemId }
   | { kind: 'reward'; poemId: PoemId; newlyUnlocked: StickerId[] }

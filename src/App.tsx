@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { POEMS } from './data/poems';
 import { soundEngine } from './audio/soundEngine';
 import { voiceManager } from './audio/voiceManager';
+import { readingFailureMessage, type ReadingFailure } from './audio/textbookPlayer';
 import {
   loadProgress,
   recordPoemCompletion,
+  saveProgress,
   resetAllProgress,
   updateEyeCareSettings,
   updatePlacedStickers,
@@ -12,6 +14,7 @@ import {
 import type { AppScreen, EyeCareSettings, PlacedSticker, PoemConfig, PoemId, PoemSceneProps, ProgressState } from './types';
 import { GRADES } from './types';
 import { HomeMap } from './components/HomeMap';
+import { RecitationLibrary } from './components/RecitationLibrary';
 import { MagicMicStage } from './components/MagicMicStage';
 import { ParentCenterModal } from './components/ParentCenterModal';
 import { ParentalGateModal } from './components/ParentalGateModal';
@@ -35,7 +38,9 @@ type GatePurpose = 'parentCenter' | 'extendSleep' | null;
 
 export const App: React.FC = () => {
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
-  const [screen, setScreen] = useState<AppScreen>({ kind: 'home' });
+  const [screen, setScreen] = useState<AppScreen>(() => ({
+    kind: new URLSearchParams(window.location.search).get('view') === 'library' ? 'library' : 'home',
+  }));
   const [grade, setGrade] = useState<PoemConfig['grade']>(() => {
     const selected = new URLSearchParams(window.location.search).get('grade');
     return GRADES.find((item) => String(item) === selected) ?? 1;
@@ -47,18 +52,18 @@ export const App: React.FC = () => {
   const [showParentCenter, setShowParentCenter] = useState(false);
   const [sleepGuardOpen, setSleepGuardOpen] = useState(false);
   const [activeSeconds, setActiveSeconds] = useState(0);
-  const [readingFallback, setReadingFallback] = useState(false);
+  const [readingNotice, setReadingNotice] = useState<'loading' | 'retrying' | ReadingFailure | null>(null);
 
   useEffect(() => {
     let timer = 0;
-    voiceManager.onReadingFallback = () => {
-      setReadingFallback(true);
+    voiceManager.onSceneReading = (state) => {
+      setReadingNotice(state);
       clearTimeout(timer);
-      timer = window.setTimeout(() => setReadingFallback(false), 4000);
+      if (state && typeof state !== 'string') timer = window.setTimeout(() => setReadingNotice(null), 5200);
     };
     return () => {
       clearTimeout(timer);
-      voiceManager.onReadingFallback = undefined;
+      voiceManager.onSceneReading = undefined;
     };
   }, []);
 
@@ -96,6 +101,7 @@ export const App: React.FC = () => {
 
   const handleEnterPoem = (poemId: PoemId) => {
     voiceManager.stopSpeech();
+    setReadingNotice(null);
     setPoemStep(0);
     setReplaySignal(0);
     setScreen({ kind: 'poem', poemId });
@@ -108,10 +114,28 @@ export const App: React.FC = () => {
     window.history.replaceState(window.history.state, '', url);
   };
 
+  const openLibrary = () => {
+    voiceManager.stopSpeech();
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', 'library');
+    url.searchParams.set('grade', String(grade));
+    window.history.replaceState(window.history.state, '', url);
+    setScreen({ kind: 'library' });
+  };
+
+  const goHome = () => {
+    voiceManager.stopSpeech();
+    const url = new URL(window.location.href);
+    for (const key of ['view', 'term', 'entry']) url.searchParams.delete(key);
+    window.history.replaceState(window.history.state, '', url);
+    setScreen({ kind: 'home' });
+  };
+
   const handleBackHome = () => {
     voiceManager.stopSpeech();
+    setReadingNotice(null);
     setPoemStep(0);
-    setScreen({ kind: 'home' });
+    setScreen({ kind: new URLSearchParams(window.location.search).get('view') === 'library' ? 'library' : 'home' });
   };
 
   const handleFinishInteractiveScene = (poemId: PoemId) => {
@@ -156,19 +180,34 @@ export const App: React.FC = () => {
       }}
     >
       <div className="stage-frame">
-        {readingFallback && <div className="reading-notice" role="status">教材录音暂时无法播放，已切换到备用朗读。</div>}
+        {readingNotice && <div className="reading-notice" role="status">
+          {readingNotice === 'loading' ? '正在加载真人朗读…' : readingNotice === 'retrying' ? '正在重连真人录音…'
+            : readingFailureMessage(readingNotice) + '。已切换到备用朗读。'}
+        </div>}
         {screen.kind === 'home' && (
           <HomeMap
             grade={grade}
             onSelectGrade={selectGrade}
             progress={progress}
             onSelectPoem={handleEnterPoem}
+            onOpenLibrary={openLibrary}
             onOpenGarden={() => {
               voiceManager.stopSpeech();
               setScreen({ kind: 'garden' });
             }}
             onOpenParentGate={() => setGatePurpose('parentCenter')}
           />
+        )}
+
+        {screen.kind === 'library' && (
+          <RecitationLibrary grade={grade} onGrade={selectGrade} onHome={goHome} onGame={handleEnterPoem}
+            practised={progress.practisedReadings} onPractise={(id) => setProgress(prev => {
+              const marks = new Set(prev.practisedReadings);
+              if (marks.has(id)) marks.delete(id); else marks.add(id);
+              const next = { ...prev, practisedReadings: [...marks] };
+              saveProgress(next);
+              return next;
+            })} />
         )}
 
         {screen.kind === 'poem' && (

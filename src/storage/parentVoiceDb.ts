@@ -3,6 +3,7 @@ import type { VoiceKey } from '../data/voiceManifest';
 const DB_NAME = 'gushi_parent_voices_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'recordings';
+type RecordingKey = VoiceKey | `reading/${string}`;
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -22,7 +23,7 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveParentVoice(key: VoiceKey, blob: Blob): Promise<void> {
+export async function saveParentVoice(key: RecordingKey, blob: Blob): Promise<void> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -38,7 +39,7 @@ export async function saveParentVoice(key: VoiceKey, blob: Blob): Promise<void> 
   });
 }
 
-export async function getParentVoice(key: VoiceKey): Promise<Blob | null> {
+export async function getParentVoice(key: RecordingKey): Promise<Blob | null> {
   try {
     const db = await openDb();
     return await new Promise((resolve) => {
@@ -58,7 +59,7 @@ export async function getParentVoice(key: VoiceKey): Promise<Blob | null> {
   }
 }
 
-export async function deleteParentVoice(key: VoiceKey): Promise<void> {
+export async function deleteParentVoice(key: RecordingKey): Promise<void> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -82,7 +83,7 @@ export async function getAllRecordedKeys(): Promise<VoiceKey[]> {
       const req = tx.objectStore(STORE_NAME).getAllKeys();
       req.onsuccess = () => {
         db.close();
-        resolve((req.result as VoiceKey[]) ?? []);
+        resolve(req.result.filter(key => typeof key === 'string' && !key.startsWith('reading/')) as VoiceKey[]);
       };
       req.onerror = () => {
         db.close();
