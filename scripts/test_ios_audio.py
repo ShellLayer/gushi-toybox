@@ -64,7 +64,7 @@ def test_recording():
           document.querySelector('.rec-own').open = true;
           fetch('/fixture.m4a').then(r => r.blob()).then(blob => {
             const files = new DataTransfer();
-            files.items.add(new File([blob], '语音备忘录.m4a', {type: 'audio/mp4'}));
+            files.items.add(new File([blob], '语音备忘录.m4a', {type: ''}));
             const input = document.querySelector('input[type=file]');
             input.files = files.files;
             input.dispatchEvent(new Event('change', {bubbles:true}));
@@ -75,23 +75,38 @@ def test_recording():
         wait(lambda: button("听本机配音"))
         js("""
           window.localMedia = [];
-          document.addEventListener('playing', e => window.localMedia.push(e.target), true);
+          window.buffers = [];
           const play = HTMLMediaElement.prototype.play;
           HTMLMediaElement.prototype.play = function() {
-            if (this.src.startsWith('blob:')) window.localMedia.push(this);
+            if (this.src.startsWith('blob:')) {
+              window.localMedia.push(this);
+              if (window.rejectBlob) return Promise.reject(new DOMException('Test file playback error', 'NotSupportedError'));
+            }
             return play.call(this);
           };
+          const start = AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start = function(when, offset, duration) {
+            if (this.buffer?.duration > 4.8 && this.buffer.duration < 5.3) {
+              const record = {node:this, offset, duration, began:this.context.currentTime, ended:false};
+              window.buffers.push(record);
+              this.addEventListener('ended', () => record.ended = true, {once:true});
+            }
+            return start.apply(this, arguments);
+          };
+          window.advanced = n => localMedia.some(a => !a.paused && !a.muted && a.currentTime > n)
+            || buffers.some(b => !b.ended && b.node.context.state === 'running'
+              && b.offset + b.node.context.currentTime - b.began > n);
         """)
         tap("听本机配音")
-        wait(lambda: js("return localMedia.some(a => !a.paused && !a.muted && a.currentTime > 0.2)"))
+        wait(lambda: js("return advanced(.2)"))
         tap("暂停朗读")
         assert js("return localMedia.every(a => a.paused)")
         tap("继续听")
-        wait(lambda: js("return localMedia.some(a => !a.paused && a.currentTime > 0.55)"))
+        wait(lambda: js("return advanced(.55)"))
         wait(lambda: button("听本机配音"))
         print("Persisted AAC recording started on the first tap, paused, resumed and ended.", flush=True)
         js("document.querySelector('.rec-own').open = true")
-        wait(lambda: js("return document.querySelector('.rec-range audio')?.duration > 3"))
+        wait(lambda: js("return Number(document.querySelector('.rec-range input[type=range]')?.max) > 3"))
         js("""
           const inputs = document.querySelectorAll('.rec-range input[type=number]');
           [0.8, 1.8].forEach((n,i) => {
@@ -102,10 +117,17 @@ def test_recording():
         tap("保存段落范围")
         wait(lambda: js("return document.querySelector('.rec-detail').innerText.includes('本机段落录音')"))
         tap("只听要背的段落")
-        wait(lambda: js("return localMedia.some(a => !a.paused && !a.muted && a.currentTime >= .8 && a.currentTime < 1.8)"))
+        wait(lambda: js("return advanced(.81)"))
         wait(lambda: button("只听要背的段落"))
-        assert js("return localMedia.some(a => a.paused && a.currentTime >= 1.68 && a.currentTime < 2.15)")
+        assert js("""return localMedia.some(a => a.paused && a.currentTime >= 1.68 && a.currentTime < 2.15)
+            || buffers.some(b => b.ended && b.offset === .8 && b.duration === 1)""")
         print("Selected interval played and stopped at its saved boundary.", flush=True)
+        js("window.rejectBlob = true; window.buffers.length = 0")
+        tap("只听要背的段落")
+        wait(lambda: js("return buffers.some(b => b.offset === .8 && b.duration === 1 && b.node.context.currentTime - b.began > .1)"))
+        wait(lambda: button("只听要背的段落"))
+        assert js("return buffers.at(-1).ended")
+        print("Web Audio played the saved interval after native blob playback was rejected.", flush=True)
     finally:
         webdriver(prefix, "DELETE")
 

@@ -30,7 +30,16 @@ export const library4: LibraryEntry[] = [
   {
     ...upper,
     kind: '背诵篇段', title: '观潮',
-    passage: { label: '第3、4自然段', ranges: [{ start: 72.6, end: 143.65 }] },
+    passage: {
+      label: '第3、4自然段',
+      credit: '第3段用人教社配套原声，第4段用语文朗读宝新版范读',
+      ranges: [
+        { start: 136.17, end: 175.56, url: 'https://www.pep.com.cn/products/dzyxn/xx/yw/202006/P020201019514271048634.mp3',
+          backup: { start: 72.6, end: 109.1 } },
+        { start: 110.4, end: 143.65 },
+      ],
+    },
+    relatedReading: { label: '人教社《观潮》原录音', url: 'https://www.pep.com.cn/products/dzyxn/xx/yw/202006/t20200617_1952010.shtml' },
     readingProvider: '语文朗读宝',
     audioPage: 'https://yw.suyang123.com/xiaoxue/sinianji/779_langdu.html',
     audioSrc: 'https://ywld-1315558954.51jiaoxi.com/yw-static/lesson/ar_audio/a0ab1316e2c39fbf461e6458a640781a.mp3',

@@ -36,12 +36,14 @@ class SoundEngine {
     return this.ctx;
   }
 
-  public unlockAudio(): void {
+  public recordingContext(): AudioContext | null {
     const ctx = this.ensureContext();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {});
-    }
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
+    return ctx;
+  }
+
+  public unlockAudio(): void {
+    if (!this.recordingContext()) return;
     if (this.bgmEnabled && this.bgmTimer === null) {
       this.startBgmLoop();
     }

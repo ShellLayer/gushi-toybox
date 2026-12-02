@@ -1,3 +1,6 @@
+import { playDecodedRecording } from './localRecording';
+import { soundEngine } from './soundEngine';
+
 export interface MicSession {
   supported: boolean;
   recordable: boolean;
@@ -7,9 +10,10 @@ export interface MicSession {
 function pickSupportedMimeType(): string | undefined {
   if (typeof MediaRecorder === 'undefined') return undefined;
   const candidates = [
+    'audio/mp4;codecs=mp4a.40.2',
+    'audio/mp4',
     'audio/webm;codecs=opus',
     'audio/webm',
-    'audio/mp4',
     'audio/ogg;codecs=opus',
   ];
   return candidates.find((type) => MediaRecorder.isTypeSupported(type));
@@ -93,7 +97,7 @@ export async function startMicSession(
   try {
     const chosen = pickSupportedMimeType();
     recorder = chosen ? new MediaRecorder(stream, { mimeType: chosen }) : new MediaRecorder(stream);
-    mimeType = recorder.mimeType || chosen || 'audio/webm';
+    mimeType = recorder.mimeType || chosen || '';
     recorder.ondataavailable = (ev) => {
       if (ev.data && ev.data.size > 0) {
         chunks.push(ev.data);
@@ -113,7 +117,7 @@ export async function startMicSession(
       if (!recorder || recorder.state === 'inactive') return resolve(null);
       const finish = () => {
         clearTimeout(timer);
-        resolve(chunks.length ? new Blob(chunks, { type: mimeType || 'audio/webm' }) : null);
+        resolve(chunks.length ? new Blob(chunks, { type: chunks[0].type || mimeType }) : null);
       };
       const timer = window.setTimeout(finish, 900);
       recorder.onstop = finish;
@@ -133,53 +137,13 @@ export async function startMicSession(
 
 export async function playRecordedAudio(blob: Blob, cutePitchMode: boolean, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return;
-  if (!cutePitchMode) {
-    await playWithHtmlAudio(blob, 1.0, signal);
-    return;
+  const rate = cutePitchMode ? 1.28 : 1;
+  const ctx = soundEngine.recordingContext();
+  if (ctx) {
+    const result = await playDecodedRecording(ctx, blob, { start: 0, end: Infinity }, signal, undefined, rate);
+    if (result.status !== 'failed') return;
   }
-
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) {
-    await playWithHtmlAudio(blob, 1.28, signal);
-    return;
-  }
-
-  let ctx: AudioContext | undefined;
-  const closeContext = () => { void ctx?.close().catch(() => {}); };
-  try {
-    ctx = new AudioCtx();
-    signal.addEventListener('abort', closeContext, { once: true });
-    if (ctx.state === 'suspended') await ctx.resume();
-    const arr = await blob.arrayBuffer();
-    const audioBuf = await ctx.decodeAudioData(arr);
-    if (signal.aborted) return;
-    const src = ctx.createBufferSource();
-    src.buffer = audioBuf;
-    src.playbackRate.value = 1.28;
-    src.connect(ctx.destination);
-
-    await new Promise<void>((resolve) => {
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        signal.removeEventListener('abort', finish);
-        resolve();
-      };
-      src.onended = finish;
-      const timer = window.setTimeout(finish, Math.max(1800, (audioBuf.duration / 1.28) * 1000 + 300));
-      signal.addEventListener('abort', finish, { once: true });
-      src.start(0);
-    });
-  } catch {
-    if (!signal.aborted) await playWithHtmlAudio(blob, 1.28, signal);
-  } finally {
-    signal.removeEventListener('abort', closeContext);
-    if (ctx && ctx.state !== 'closed') closeContext();
-  }
+  if (!signal.aborted) await playWithHtmlAudio(blob, rate, signal);
 }
 
 function playWithHtmlAudio(blob: Blob, rate: number, signal: AbortSignal): Promise<void> {

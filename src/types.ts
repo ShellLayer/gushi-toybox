@@ -36,6 +36,7 @@ export interface ReadingClip {
   url: string;
   start: number;
   end: number;
+  localFile?: Blob;
 }
 
 export interface PoemLine {

@@ -9,7 +9,6 @@ import { textbookPlayer, type ReadingFailure, type ReadingResult } from './textb
 class VoiceManager {
   private playToken = 0;
   private activeAudio: HTMLAudioElement | null = null;
-  private activeObjectUrl: string | null = null;
   private activeTimer: number | null = null;
   private activeResolve: (() => void) | null = null;
   private waitingForReading = false;
@@ -42,10 +41,6 @@ class VoiceManager {
         // Ignore cleanup errors
       }
       this.activeAudio = null;
-    }
-    if (this.activeObjectUrl) {
-      URL.revokeObjectURL(this.activeObjectUrl);
-      this.activeObjectUrl = null;
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
@@ -98,13 +93,17 @@ class VoiceManager {
 
     soundEngine.duckBgm(true);
 
+    soundEngine.recordingContext();
     const parentBlob = await getParentVoice(key);
     if (myToken !== this.playToken) return;
 
     if (parentBlob) {
       const objectUrl = URL.createObjectURL(parentBlob);
-      const played = await this.playAudioUrl(objectUrl, myToken, safetyMs, true);
-      if (played || myToken !== this.playToken) return;
+      try {
+        const result = await textbookPlayer.play({ url: objectUrl, localFile: parentBlob, start: 0, end: Infinity });
+        if (myToken !== this.playToken) return;
+        if (result.status === 'ended') { soundEngine.duckBgm(false); return; }
+      } finally { URL.revokeObjectURL(objectUrl); }
     }
 
     const clip = TEXTBOOK_CLIPS.get(key);
@@ -139,7 +138,7 @@ class VoiceManager {
 
     // Game directions and the offline backup are bundled with the game.
     soundEngine.duckBgm(true);
-    const mp3Played = await this.playAudioUrl(voiceClipUrl(key), myToken, safetyMs, false);
+    const mp3Played = await this.playAudioUrl(voiceClipUrl(key), myToken, safetyMs);
     if (mp3Played || myToken !== this.playToken) return;
 
     await this.playSpeechSynthesis(text, myToken, safetyMs);
@@ -149,20 +148,15 @@ class VoiceManager {
     url: string,
     token: number,
     safetyMs: number,
-    isObjectUrl: boolean,
   ): Promise<boolean> {
     return new Promise((resolve) => {
       if (token !== this.playToken) {
-        if (isObjectUrl) URL.revokeObjectURL(url);
         resolve(false);
         return;
       }
 
       const audio = new Audio(url);
       this.activeAudio = audio;
-      if (isObjectUrl) {
-        this.activeObjectUrl = url;
-      }
 
       let settled = false;
       const finish = (ok: boolean) => {
@@ -170,8 +164,6 @@ class VoiceManager {
         settled = true;
         if (token === this.playToken) {
           this.cleanupCurrent(false);
-        } else if (isObjectUrl) {
-          URL.revokeObjectURL(url);
         }
         resolve(ok);
       };

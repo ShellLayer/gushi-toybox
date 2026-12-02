@@ -1,5 +1,7 @@
 import type Hls from 'hls.js';
 import type { ReadingClip } from '../types';
+import { soundEngine } from './soundEngine';
+import { playDecodedRecording } from './localRecording';
 
 type FailureReason = 'offline' | 'startup-timeout' | 'interrupted' | 'network' | 'media' | 'blocked' | 'unsupported';
 
@@ -34,13 +36,30 @@ class TextbookPlayer {
   private source = '';
   private hls: Hls | null = null;
   private finish: (() => void) | null = null;
+  private localAttempt: AbortController | null = null;
 
   stop(): void {
+    this.localAttempt?.abort();
+    this.localAttempt = null;
     this.finish?.();
   }
 
   play(clip: ReadingClip, onTime?: (seconds: number) => void): Promise<ReadingResult> {
     this.stop();
+    const file = clip.localFile;
+    if (!file) return this.playMedia(clip, onTime);
+    // Unlock Web Audio in this tap. A later blob URL error arrives outside the iOS gesture.
+    const ctx = soundEngine.recordingContext();
+    if (!ctx) return this.playMedia(clip, onTime);
+    const attempt = this.localAttempt = new AbortController();
+    return this.playMedia(clip, onTime).then(result => {
+      if (attempt.signal.aborted) return { status: 'stopped' } as const;
+      if (result.status !== 'failed') return result;
+      return playDecodedRecording(ctx, file, { ...clip, start: result.position }, attempt.signal, onTime);
+    }).finally(() => { if (this.localAttempt === attempt) this.localAttempt = null; });
+  }
+
+  private playMedia(clip: ReadingClip, onTime?: (seconds: number) => void): Promise<ReadingResult> {
     const audio = this.audio ??= new Audio();
     const sameSource = this.source === clip.url && !audio.error && (audio.hasAttribute('src') || this.hls !== null);
     return new Promise((resolve) => {
@@ -71,7 +90,7 @@ class TextbookPlayer {
         clearTimeout(watchdog);
         const started = lastTime !== undefined;
         watchdog = window.setTimeout(() => fail(started ? 'interrupted' : 'startup-timeout'),
-          started ? STALL_TIMEOUT_MS : STARTUP_TIMEOUT_MS);
+          started ? STALL_TIMEOUT_MS : clip.localFile ? 2800 : STARTUP_TIMEOUT_MS);
       }
 
       function trackPosition() {

@@ -15,7 +15,12 @@ export interface LibraryEntry {
   audioPage?: string;
   audioSrc?: string;
   readingProvider?: string;
-  passage?: { label: string; ranges?: { start: number; end: number }[] };
+  relatedReading?: { label: string; url: string };
+  passage?: {
+    label: string;
+    credit?: string;
+    ranges?: { start: number; end: number; url?: string; backup?: { start: number; end: number } }[];
+  };
   editionNote?: string;
   scope?: string;
   gameId?: PoemId;

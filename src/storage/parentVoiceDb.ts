@@ -7,6 +7,20 @@ type RecordingKey = VoiceKey | `reading/${string}`;
 export type ReadingRange = { start: number; end: number };
 type StoredVoice = { blob: Blob; range?: ReadingRange };
 
+function recordingType(bytes: ArrayBuffer, reported = '') {
+  if (reported.startsWith('audio/') && reported !== 'audio/x-m4a') return reported;
+  const header = new Uint8Array(bytes, 0, Math.min(12, bytes.byteLength));
+  const magic = String.fromCharCode(...header);
+  if (magic.slice(4, 8) === 'ftyp' || reported === 'audio/x-m4a') return 'audio/mp4';
+  if (magic.startsWith('RIFF') && magic.endsWith('WAVE')) return 'audio/wav';
+  if (magic.startsWith('OggS')) return 'audio/ogg';
+  if (magic.startsWith('fLaC')) return 'audio/flac';
+  if (header[0] === 0x1a && header[1] === 0x45 && header[2] === 0xdf && header[3] === 0xa3) return 'audio/webm';
+  if (header[0] === 0xff && (header[1] & 0xf6) === 0xf0) return 'audio/aac';
+  if (magic.startsWith('ID3') || (header[0] === 0xff && (header[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
+  return reported;
+}
+
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
@@ -31,12 +45,12 @@ export async function saveParentVoice(key: RecordingKey, blob: Blob): Promise<vo
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put({ bytes, type: blob.type }, key);
+    tx.objectStore(STORE_NAME).put({ bytes, type: recordingType(bytes, blob.type) }, key);
     tx.oncomplete = () => {
       db.close();
       resolve();
     };
-    tx.onerror = () => {
+    tx.onerror = tx.onabort = () => {
       db.close();
       reject(tx.error ?? new Error('Failed to save parent voice'));
     };
@@ -46,14 +60,14 @@ export async function saveParentVoice(key: RecordingKey, blob: Blob): Promise<vo
 export async function getDeviceRecording(key: RecordingKey): Promise<StoredVoice | null> {
   try {
     const db = await openDb();
-    return await new Promise((resolve) => {
+    const stored = await new Promise<StoredVoice | null>((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).get(key);
       req.onsuccess = () => {
         db.close();
         const value = req.result;
         if (value?.bytes instanceof ArrayBuffer) {
-          resolve({ blob: new Blob([value.bytes], { type: value.type }), range: value.range });
+          resolve({ blob: new Blob([value.bytes], { type: recordingType(value.bytes, value.type) }), range: value.range });
         } else {
           resolve(value instanceof Blob ? { blob: value } : value?.blob instanceof Blob ? value : null);
         }
@@ -63,6 +77,9 @@ export async function getDeviceRecording(key: RecordingKey): Promise<StoredVoice
         resolve(null);
       };
     });
+    if (!stored || (stored.blob.type.startsWith('audio/') && stored.blob.type !== 'audio/x-m4a')) return stored;
+    const type = recordingType(await stored.blob.slice(0, 12).arrayBuffer(), stored.blob.type);
+    return { ...stored, blob: stored.blob.slice(0, stored.blob.size, type) };
   } catch {
     return null;
   }

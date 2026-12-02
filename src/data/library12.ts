@@ -271,7 +271,7 @@ export const library12: LibraryEntry[] = [
     },
     {
       title: "日月潭", kind: "背诵篇段", location: "阅读第9课 · 第45–46页",
-      passage: { label: '第2至4自然段', official: [{ start: 37.3, end: 45.52 }, { start: 49.05, end: 101.3 }] },
+      passage: { label: '第2至4自然段', ranges: [{ start: 37.3, end: 45.52 }, { start: 49.05, end: 101.3 }] },
       editionNote: '整课示范录自旧版，第2段多读了小岛的名字。段落播放按本册用语衔接。',
       audioSrc: 'https://cnvod.cnr.cn/audio2017/ondemand/media/1100/201805/5AF54819-B988-4787-AC9C-2A830A141C1A_2018-05-1115_39_44_0.m4a',
       scope: "按课后要求背诵第2至4自然段，依次写湖名的来历、清晨和中午的湖景。",

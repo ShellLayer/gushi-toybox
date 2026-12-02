@@ -118,7 +118,7 @@ export const library3: LibraryEntry[] = [
     audioSrc: 'https://ywld-1315558954.51jiaoxi.com/yw-static/lesson/1/145366-145488.mp3',
     location: '第21课 · 第86–87页',
     scope: '背诵第2、3自然段。第2段写风，第3段写水。两段正文在第86页，背诵要求在第87页。',
-    audioPage: 'https://tv.cctv.com/2022/07/29/VIDEWVmjMKlAwRsTgkkoWMqT220729.shtml',
+    relatedReading: { label: '央视童声节选', url: 'https://tv.cctv.com/2022/07/29/VIDEWVmjMKlAwRsTgkkoWMqT220729.shtml' },
   },
   {
     ...upper,
@@ -159,7 +159,7 @@ export const library3: LibraryEntry[] = [
   {
     ...lower,
     kind: '背诵篇段', title: '燕子',
-    passage: { label: '第1、2自然段', official: [{ start: 12.0, end: 71.4 }] },
+    passage: { label: '第1、2自然段', ranges: [{ start: 12.0, end: 71.4 }] },
     location: '第2课 · 第4–5页',
     scope: '背诵第1、2自然段，依次写燕子的外形和春天的景物。要求见第5页。',
     audioPage: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/snjxc/20231226/t20231226_526534582.html',
@@ -168,7 +168,7 @@ export const library3: LibraryEntry[] = [
   {
     ...lower,
     kind: '背诵篇段', title: '荷花',
-    passage: { label: '第2、3自然段', official: [{ start: 22.7, end: 73.3 }] },
+    passage: { label: '第2、3自然段', ranges: [{ start: 22.7, end: 73.3 }] },
     location: '第3课 · 第6–7页',
     scope: '背诵第2、3自然段。第2段写荷叶间荷花的各种姿态，第3段写一池荷花如画。要求见第7页。',
     audioPage: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/snjxc/20231226/t20231226_526534585.html',
@@ -254,7 +254,7 @@ export const library3: LibraryEntry[] = [
   {
     ...lower,
     kind: '背诵篇段', title: '火烧云',
-    passage: { label: '第3至6自然段', official: [{ start: 62.5, end: 157.0 }] },
+    passage: { label: '第3至6自然段', ranges: [{ start: 62.5, end: 157.0 }] },
     location: '第22课 · 第84–86页',
     scope: '背诵第3至6自然段，依次写火烧云的颜色和马、狗、狮子三种形状。要求见第86页。',
     audioPage: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/snjxc/20231226/t20231226_526534686.html',
