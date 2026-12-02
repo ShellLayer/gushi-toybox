@@ -2,6 +2,12 @@ name: iPhone Safari local audio
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Apple runner for the iPhone Simulator
+        type: choice
+        default: macos-15
+        options: [macos-15, macos-26]
   push:
     branches: ['codex/**']
     paths:
@@ -22,7 +28,7 @@ concurrency:
 
 jobs:
   safari:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
