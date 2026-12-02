@@ -6,8 +6,8 @@ on:
       runner:
         description: Apple runner for the iPhone Simulator
         type: choice
-        default: macos-26
-        options: [macos-15, macos-26]
+        default: macos-15-intel
+        options: [macos-15-intel, macos-26, macos-15]
   push:
     branches: ['codex/**']
     paths:
@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   safari:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,7 +38,16 @@ jobs:
           cache: npm
       - name: Boot an iPhone
         run: |
-          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime,devices in reversed(list(json.load(sys.stdin)["devices"].items())) if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))')
+          udid=$(python3 - <<'PY'
+          import json, subprocess
+          sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True).strip()
+          available = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          choices = [(runtime.rsplit("iOS-", 1)[1], device) for runtime, devices in available.items()
+                     if ".iOS-" in runtime for device in devices if device["name"].startswith("iPhone")]
+          choices.sort(key=lambda item: (item[0] == sdk.replace(".", "-"), item[0].split("-")[0] == sdk.split(".")[0]), reverse=True)
+          print(choices[0][1]["udid"])
+          PY
+          )
           echo "IPHONE_UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
