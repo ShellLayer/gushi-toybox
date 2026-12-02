@@ -1,0 +1,137 @@
+"""Play an imported Voice Memos format recording in Apple's iPhone Simulator."""
+
+import array
+import functools
+import http.server
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import threading
+import time
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+import wave
+
+
+def webdriver(path, method="GET", body=None):
+    data = None if body is None else json.dumps(body).encode()
+    req = Request("http://127.0.0.1:4444" + path, data, {"Content-Type": "application/json"}, method=method)
+    try:
+        with urlopen(req, timeout=100) as response:
+            return json.load(response)["value"]
+    except HTTPError as ex:
+        raise RuntimeError(ex.read().decode()) from ex
+
+
+def wait(check, seconds=22):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        result = check()
+        if result:
+            return result
+        time.sleep(0.15)
+    raise AssertionError("Timed out waiting for " + str(check))
+
+
+def test_recording():
+    caps = {"browserName": "Safari", "platformName": "iOS", "safari:useSimulator": True,
+            "safari:deviceUDID": os.environ["IPHONE_UDID"]}
+    session = webdriver("/session", "POST", {"capabilities": {"alwaysMatch": caps}})
+    prefix = "/session/" + session["sessionId"]
+
+    def js(script, *args):
+        return webdriver(prefix + "/execute/sync", "POST", {"script": script, "args": args})
+
+    def button(label):
+        return js("return [...document.querySelectorAll('button')].find(b => !b.disabled && b.innerText.trim() === arguments[0])", label)
+
+    def tap(label):
+        el = wait(lambda: button(label))
+        webdriver(prefix + "/element/" + next(iter(el.values())) + "/click", "POST", {})
+
+    try:
+        params = urlencode({"view": "library", "grade": 3, "term": "上", "entry": "3/上/背诵篇段/秋天的雨"})
+        webdriver(prefix + "/url", "POST", {"url": "http://127.0.0.1:4173/?" + params})
+        ua = js("return navigator.userAgent")
+        print(ua, flush=True)
+        assert "iPhone" in ua and "Safari/" in ua, ua
+        wait(lambda: button("只听要背的段落"))
+        js("""
+          document.querySelector('.rec-own').open = true;
+          fetch('/fixture.m4a').then(r => r.blob()).then(blob => {
+            const files = new DataTransfer();
+            files.items.add(new File([blob], '语音备忘录.m4a', {type: 'audio/mp4'}));
+            const input = document.querySelector('input[type=file]');
+            input.files = files.files;
+            input.dispatchEvent(new Event('change', {bubbles:true}));
+          });
+        """)
+        wait(lambda: button("听本机配音"))
+        webdriver(prefix + "/refresh", "POST", {})
+        wait(lambda: button("听本机配音"))
+        js("""
+          window.localMedia = [];
+          document.addEventListener('playing', e => window.localMedia.push(e.target), true);
+          const play = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() {
+            if (this.src.startsWith('blob:')) window.localMedia.push(this);
+            return play.call(this);
+          };
+        """)
+        tap("听本机配音")
+        wait(lambda: js("return localMedia.some(a => !a.paused && !a.muted && a.currentTime > 0.2)"))
+        tap("暂停朗读")
+        assert js("return localMedia.every(a => a.paused)")
+        tap("继续听")
+        wait(lambda: js("return localMedia.some(a => !a.paused && a.currentTime > 0.55)"))
+        wait(lambda: button("听本机配音"))
+        print("Persisted AAC recording started on the first tap, paused, resumed and ended.", flush=True)
+        js("document.querySelector('.rec-own').open = true")
+        wait(lambda: js("return document.querySelector('.rec-range audio')?.duration > 3"))
+        js("""
+          const inputs = document.querySelectorAll('.rec-range input[type=number]');
+          [0.8, 1.8].forEach((n,i) => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(inputs[i], String(n));
+            inputs[i].dispatchEvent(new Event('input',{bubbles:true}));
+          });
+        """)
+        tap("保存段落范围")
+        wait(lambda: js("return document.querySelector('.rec-detail').innerText.includes('本机段落录音')"))
+        tap("只听要背的段落")
+        wait(lambda: js("return localMedia.some(a => !a.paused && !a.muted && a.currentTime >= .8 && a.currentTime < 1.8)"))
+        wait(lambda: button("只听要背的段落"))
+        assert js("return localMedia.some(a => a.paused && a.currentTime >= 1.68 && a.currentTime < 2.15)")
+        print("Selected interval played and stopped at its saved boundary.", flush=True)
+    finally:
+        webdriver(prefix, "DELETE")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        wav = Path(folder) / "tone.wav"
+        with wave.open(str(wav), "wb") as output:
+            output.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+            tone = array.array("h", (int(3200 * math.sin(i * 2 * math.pi * 330 / 16000)) for i in range(80000)))
+            output.writeframes(tone.tobytes())
+        dist = Path("dist").resolve()
+        fixture = dist / "fixture.m4a"
+        subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(wav), str(fixture)], check=True)
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(dist))
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 4173), handler) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            driver = subprocess.Popen(["safaridriver", "-p", "4444"])
+            try:
+                for _ in range(30):
+                    try:
+                        webdriver("/status")
+                        break
+                    except OSError:
+                        time.sleep(.3)
+                test_recording()
+            finally:
+                driver.terminate()
+                fixture.unlink(missing_ok=True)
