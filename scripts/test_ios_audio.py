@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 import wave
 
 
@@ -19,6 +19,12 @@ class TestPage(http.server.SimpleHTTPRequestHandler):
     html = b""
     audio = b""
     latest = ""
+    point = None
+    last_status = None
+
+    def log_request(self, code="-", size="-"):
+        if not self.path.startswith("/qa-step"):
+            super().log_request(code, size)
 
     def send_bytes(self, content, mime):
         self.send_response(200)
@@ -35,7 +41,11 @@ class TestPage(http.server.SimpleHTTPRequestHandler):
         elif path == "/fixture.m4a":
             self.send_bytes(self.audio, "audio/mp4")
         elif path == "/qa-step":
-            self.send_bytes(self.latest.encode(), "text/plain; charset=utf-8")
+            status = (parse_qs(urlsplit(self.path).query).get("want"), self.latest)
+            if TestPage.last_status != status:
+                print("Native test status", status, flush=True)
+                TestPage.last_status = status
+            self.send_bytes(json.dumps({"message": self.latest, "point": self.point}).encode(), "application/json")
         else:
             super().do_GET()
 
@@ -45,7 +55,8 @@ class TestPage(http.server.SimpleHTTPRequestHandler):
             return
         report = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         TestPage.latest = report["message"]
-        print(report["message"], report["ua"], report["probe"], flush=True)
+        TestPage.point = report.get("point")
+        print(report["message"], TestPage.point, report["ua"], report["probe"], flush=True)
         self.send_bytes(b"OK", "text/plain")
 
 
@@ -73,10 +84,14 @@ def main():
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                subprocess.run(["xcodebuild", "-quiet", "-project", "SafariAudio.xcodeproj", "-scheme", "SafariAudio",
+                result = subprocess.run(["xcodebuild", "-project", "SafariAudio.xcodeproj", "-scheme", "SafariAudio",
                                 "-destination", "platform=iOS Simulator,id=" + os.environ["IPHONE_UDID"],
-                                "-parallel-testing-enabled", "NO", "-derivedDataPath", str(temp / "build"), "test"],
-                               cwd=project, check=True)
+                                "-parallel-testing-enabled", "NO", "-derivedDataPath", str(temp / "build"),
+                                "-resultBundlePath", str(temp / "result.xcresult"), "test"], cwd=project)
+                if result.returncode:
+                    subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "test-details", "--path",
+                                    str(temp / "result.xcresult"), "--test-id", "SafariAudioTests/testLocalRecording()"])
+                    result.check_returncode()
             finally:
                 server.shutdown()
                 thread.join()

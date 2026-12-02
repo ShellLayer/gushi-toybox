@@ -1,26 +1,69 @@
 import XCTest
 
 final class SafariAudioTests: XCTestCase {
-    @MainActor private func waitForCue(_ text: String, in safari: XCUIApplication) -> Bool {
-        let element = safari.webViews.descendants(matching: .any).matching(
-            NSPredicate(format: "label == %@ OR value == %@", text, text)).firstMatch
-        let endpoint = URL(string: "http://127.0.0.1:4173/qa-step")!
-        let until = Date().addingTimeInterval(52)
-        while Date() < until {
-            if element.exists { return true }
-            if text == "Audio test step 1" {
-                for name in ["Continue", "Start Using Safari", "Not Now", "Done"] {
-                    let welcome = safari.buttons[name].firstMatch
-                    if welcome.exists && welcome.isHittable { welcome.tap() }
-                }
+    struct Target: Decodable { let x, y, width, height: CGFloat }
+    struct Cue: Decodable { let message: String; let point: Target? }
+
+    private func cue(_ step: Int) -> Cue? {
+        let nonce = Date().timeIntervalSince1970
+        let url = URL(string: "http://127.0.0.1:4173/qa-step?want=\(step)&t=\(nonce)")!
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Cue.self, from: data)
+    }
+
+    private func waitFor(_ message: String, step: Int) throws -> Cue {
+        let end = Date().addingTimeInterval(65)
+        while Date() < end {
+            if let value = cue(step) {
+                if value.message == message { return value }
+                if value.message.hasPrefix("FAIL:") { throw failure(value.message) }
             }
-            if let state = try? String(contentsOf: endpoint, encoding: .utf8) {
-                if state == text || (text == "Audio test passed" && state == "PASS") { return true }
-                if state.hasPrefix("FAIL:") { return false }
-            }
-            Thread.sleep(forTimeInterval: 0.25)
+            Thread.sleep(forTimeInterval: 0.15)
         }
-        return false
+        throw failure("Timed out waiting for \(message)")
+    }
+
+    private func failure(_ message: String) -> NSError {
+        NSError(domain: "Safari audio", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
+    @MainActor private func tap(_ label: String, number: Int, in safari: XCUIApplication) throws {
+        let expected = "Audio test step \(number)"
+        let state = try waitFor(expected, step: number)
+        let point = try XCTUnwrap(state.point)
+        let web = safari.webViews.firstMatch
+        let button = safari.webViews.buttons[label].firstMatch
+        if number == 1 {
+            print("Safari before first touch:", safari.debugDescription.prefix(10000))
+            for name in ["Continue", "Start Using Safari", "Not Now", "Done"] {
+                let prompt = safari.buttons[name].firstMatch
+                if prompt.exists && prompt.isHittable { prompt.tap() }
+            }
+        }
+        for method in 0..<3 {
+            if method == 0 && button.exists && button.isHittable {
+                print("Tapping accessibility button", number, button.frame)
+                button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            } else {
+                let window = safari.frame
+                let rect = web.exists ? web.frame : window
+                let scale = rect.width / point.width
+                let x = rect.minX + point.x * scale
+                let y = method == 2 ? rect.maxY - (point.height - point.y) * scale : rect.minY + point.y * scale
+                print("Tapping Safari coordinates", number, x, y, "web", rect, "window", window)
+                let origin = safari.coordinate(withNormalizedOffset: .zero)
+                origin.withOffset(CGVector(dx: x - window.minX, dy: y - window.minY)).tap()
+            }
+            let end = Date().addingTimeInterval(2.5)
+            while Date() < end {
+                if let value = cue(number), value.message != expected {
+                    if value.message.hasPrefix("FAIL:") { throw failure(value.message) }
+                    return
+                }
+                Thread.sleep(forTimeInterval: 0.15)
+            }
+        }
+        throw failure("No touch received for \(label). \(safari.debugDescription)")
     }
     @MainActor func testLocalRecording() throws {
         continueAfterFailure = false
@@ -29,11 +72,8 @@ final class SafariAudioTests: XCTestCase {
 
         let labels = ["听本机配音", "暂停朗读", "继续听", "保存段落范围", "只听要背的段落", "只听要背的段落"]
         for (index, label) in labels.enumerated() {
-            XCTAssertTrue(waitForCue("Audio test step \(index + 1)", in: safari), safari.debugDescription)
-            let button = safari.webViews.buttons[label].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 5) && button.isHittable, safari.debugDescription)
-            button.tap()
+            try tap(label, number: index + 1, in: safari)
         }
-        XCTAssertTrue(waitForCue("Audio test passed", in: safari), safari.debugDescription)
+        _ = try waitFor("PASS", step: 7)
     }
 }

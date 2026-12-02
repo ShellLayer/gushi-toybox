@@ -8,10 +8,11 @@
   const probe = () => JSON.parse(root.dataset.audioProbe || '{}');
   const button = label => [...document.querySelectorAll('button')].find(b => !b.disabled && b.innerText.trim() === label);
   const reset = () => document.dispatchEvent(new Event('reset-probe'));
-  const report = message => fetch('/qa-result', {method:'POST', body:JSON.stringify({message, probe:probe(), ua:navigator.userAgent})});
+  let point;
+  const report = message => fetch('/qa-result', {method:'POST', body:JSON.stringify({message, point, probe:probe(), ua:navigator.userAgent})});
   let step = 0;
   async function wait(check, description) {
-    const deadline = Date.now() + 35000;
+    const deadline = Date.now() + 55000;
     while (Date.now() < deadline) {
       const value = check();
       if (value) return value;
@@ -22,11 +23,18 @@
   async function tap(label) {
     const el = await wait(() => button(label), label);
     el.scrollIntoView({block:'center', inline:'center', behavior:'instant'});
+    el.focus({preventScroll:true});
+    const rect = el.getBoundingClientRect(), vp = visualViewport;
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    point = {x:x - vp.offsetLeft, y:y - vp.offsetTop, width:vp.width, height:vp.height,
+      target:document.elementFromPoint(x, y)?.closest('button')?.textContent};
+    if (point.target !== label) throw Error('Button hit test: ' + JSON.stringify(point));
     let trusted = false;
     el.addEventListener('click', e => { trusted = e.isTrusted; }, {capture:true, once:true});
     cue.textContent = 'Audio test step ' + ++step;
     await report(cue.textContent);
     await wait(() => trusted, 'Missing native tap on ' + label);
+    await report('Touch received ' + step);
   }
   try {
     if (!/iPhone.*Safari\//.test(navigator.userAgent)) throw Error('Expected Mobile Safari');

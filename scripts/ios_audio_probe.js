@@ -4,11 +4,21 @@
   const media = new Set();
   const buffers = [];
   const clicks = [];
+  const touches = [];
   const errors = [];
   let first = null;
   let last = null;
   let advanced = 0;
   let rejections = 0;
+  for (const event of ['pointerdown','pointerup','touchstart','touchend','click']) {
+    document.addEventListener(event, e => {
+      const p = e.changedTouches?.[0] ?? e;
+      touches.push([event, e.target.tagName, e.target.closest?.('button')?.textContent, p.clientX, p.clientY]);
+      if (touches.length > 12) touches.shift();
+    }, true);
+  }
+  window.addEventListener('error', e => errors.push(e.message));
+  window.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
   document.addEventListener('click', e => {
     const button = e.target.closest('button');
     if (button) clicks.push([e.isTrusted, button.textContent]);
@@ -53,7 +63,7 @@
       return {offset:b.offset, duration:b.duration, elapsed, ended:b.ended, state:b.node.context.state};
     });
     root.dataset.audioProbe = JSON.stringify({
-      advanced, first, last, decoded, clicks, errors, rejections,
+      advanced, first, last, decoded, clicks, errors, rejections, touches,
       native: [...media].map(a => ({paused:a.paused, muted:a.muted, time:a.currentTime, ready:a.readyState, error:a.error?.code})),
     });
   }, 40);
