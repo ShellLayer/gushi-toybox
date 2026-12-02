@@ -38,9 +38,14 @@ type GatePurpose = 'parentCenter' | 'extendSleep' | null;
 
 export const App: React.FC = () => {
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
-  const [screen, setScreen] = useState<AppScreen>(() => ({
-    kind: new URLSearchParams(window.location.search).get('view') === 'library' ? 'library' : 'home',
-  }));
+  const [screen, setScreen] = useState<AppScreen>(() => {
+    const query = new URLSearchParams(window.location.search);
+    const poem = query.get('poem');
+    if (poem === 'yonge' || poem === 'jiangnan' || poem === 'chunxiao') {
+      return { kind: 'poem', poemId: poem };
+    }
+    return { kind: query.get('view') === 'library' ? 'library' : 'home' };
+  });
   const [grade, setGrade] = useState<PoemConfig['grade']>(() => {
     const selected = new URLSearchParams(window.location.search).get('grade');
     return GRADES.find((item) => String(item) === selected) ?? 1;
@@ -135,7 +140,10 @@ export const App: React.FC = () => {
     voiceManager.stopSpeech();
     setReadingNotice(null);
     setPoemStep(0);
-    setScreen({ kind: new URLSearchParams(window.location.search).get('view') === 'library' ? 'library' : 'home' });
+    const url = new URL(window.location.href);
+    url.searchParams.delete('poem');
+    window.history.replaceState(window.history.state, '', url);
+    setScreen({ kind: url.searchParams.get('view') === 'library' ? 'library' : 'home' });
   };
 
   const handleFinishInteractiveScene = (poemId: PoemId) => {
