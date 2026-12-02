@@ -206,6 +206,50 @@ async def passage_audio(browser, base):
         assert await page.evaluate("testStreams.length === 1 && testStreams[0].getTracks()[0].readyState === 'ended'")
 
 
+async def local_decoder_fallback(browser, base):
+    async with await browser.new_context(**MOBILE) as context:
+        await context.add_init_script("""
+          window.started = [];
+          const nativePlay = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() {
+            if (this.src.startsWith('blob:')) return Promise.reject(new DOMException('Test blob failure', 'NotSupportedError'));
+            return nativePlay.call(this);
+          };
+          const start = AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start = function(when, offset, duration) {
+            if (this.buffer?.duration > 2) {
+              const item = {node:this, offset, duration, time:this.context.currentTime, ended:false};
+              this.addEventListener('ended', () => item.ended = true);
+              started.push(item);
+            }
+            return start.apply(this, arguments);
+          };
+        """)
+        page = await context.new_page()
+        await page.goto(entry(base, 3, "上", "背诵篇段", "秋天的雨"))
+        await page.get_by_text("使用自家的教材配音", exact=True).click()
+        recording = {"name": "家人朗读.mp3", "mimeType": "application/octet-stream",
+                     "buffer": (ROOT / "public/audio/yonge_full.mp3").read_bytes()}
+        await page.locator("input[type=file]").first.set_input_files(recording)
+        await button(page, "听本机配音").wait_for()
+        await page.get_by_label("起点（秒）").fill("1")
+        await page.get_by_label("终点（秒）").fill("2.4")
+        await button(page, "保存段落范围").click()
+        await page.get_by_text("已保存本机整课录音的段落范围。").wait_for()
+        await page.goto(base + "?view=library&grade=3")
+        await button(page, "从这里开始听").wait_for()
+        await context.set_offline(True)
+        await page.locator(".rec-list").get_by_text("秋天的雨", exact=True).tap()
+        await page.wait_for_function("started.some(b => b.offset === 1 && b.node.context.currentTime - b.time > .25)")
+        await button(page, "暂停段落").tap()
+        await page.wait_for_function("started[0].ended")
+        await button(page, "继续听段落").tap()
+        await button(page, "只听要背的段落").wait_for()
+        assert await page.evaluate("""started.length === 2 && started[1].offset > 1 && started[1].ended
+          && Math.abs(started[1].offset + started[1].duration - 2.4) < .01""")
+        assert not await page.locator(".rec-error").count()
+
+
 async def game_and_resets(browser, base):
     async with await browser.new_context(**MOBILE) as context:
         await context.add_init_script(DELAYED_MIC)
@@ -260,7 +304,7 @@ async def main():
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(channel=args.channel)
         for check in [microphone, eye_care, progress, navigation_and_local_audio, existing_recording,
-                      passage_audio, game_and_resets]:
+                      passage_audio, local_decoder_fallback, game_and_resets]:
             await check(browser, args.url)
             print("PASS", check.__name__, flush=True)
         await progress(browser, args.url, no_web_locks=True)
