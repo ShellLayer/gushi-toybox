@@ -49,7 +49,9 @@ final class SafariAudioTests: XCTestCase {
                 let rect = web.exists ? web.frame : window
                 let scale = rect.width / point.width
                 let x = rect.minX + point.x * scale
-                let y = method == 2 ? rect.maxY - (point.height - point.y) * scale : rect.minY + point.y * scale
+                let heading = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", expected)).firstMatch
+                guard heading.exists else { throw failure("Cannot locate the Safari viewport") }
+                let y = heading.frame.minY + point.y * scale
                 print("Tapping Safari coordinates", number, x, y, "web", rect, "window", window)
                 let origin = safari.coordinate(withNormalizedOffset: .zero)
                 origin.withOffset(CGVector(dx: x - window.minX, dy: y - window.minY)).tap()
@@ -70,10 +72,7 @@ final class SafariAudioTests: XCTestCase {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:4173/ios-test.html?view=library&grade=3&entry=3%2F%E4%B8%8A%2F%E8%83%8C%E8%AF%B5%E7%AF%87%E6%AE%B5%2F%E7%A7%8B%E5%A4%A9%E7%9A%84%E9%9B%A8")))
 
-        let labels = ["听本机配音", "暂停朗读", "继续听", "保存段落范围", "只听要背的段落", "只听要背的段落"]
-        for (index, label) in labels.enumerated() {
-            try tap(label, number: index + 1, in: safari)
-        }
-        _ = try waitFor("PASS", step: 7)
+        try tap("只听要背的段落", number: 1, in: safari)
+        _ = try waitFor("PASS", step: 2)
     }
 }

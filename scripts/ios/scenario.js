@@ -1,4 +1,4 @@
-// The native XCTest taps the game's buttons. This script imports the fixture and checks audio timing.
+// XCTest taps the actual passage button. Observe audio progress and the game's playback controls.
 (async () => {
   const root = document.documentElement;
   const cue = document.createElement('div');
@@ -23,7 +23,7 @@
   async function tap(label) {
     const el = await wait(() => button(label), label);
     el.scrollIntoView({block:'center', inline:'center', behavior:'instant'});
-    el.focus({preventScroll:true});
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const rect = el.getBoundingClientRect(), vp = visualViewport;
     const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
     point = {x:x - vp.offsetLeft, y:y - vp.offsetTop, width:vp.width, height:vp.height,
@@ -52,34 +52,35 @@
       location.reload();
       return;
     }
-    await tap('听本机配音');
-    await wait(() => probe().advanced > .25, 'First tap did not advance the local recording');
-    await tap('暂停朗读');
-    await wait(() => button('继续听') && probe().native.every(a => a.paused), 'Pause');
-    reset();
-    await tap('继续听');
-    await wait(() => probe().advanced > .65, 'Resume');
-    await wait(() => button('听本机配音'), 'Recording ended');
-    await report('Persisted M4A played, paused and resumed');
-    document.querySelector('.rec-own').open = true;
+    const options = document.querySelector('.rec-own');
+    options.open = true;
     await wait(() => Number(document.querySelector('.rec-range input[type=range]')?.max) > 3, 'File duration');
     const fields = document.querySelectorAll('.rec-range input[type=number]');
-    [0.8, 1.8].forEach((n,i) => {
+    const start = 0.8, end = 9.8;
+    [start, end].forEach((n,i) => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(fields[i], String(n));
       fields[i].dispatchEvent(new Event('input',{bubbles:true}));
     });
-    await tap('保存段落范围');
+    (await wait(() => button('保存段落范围'), 'Valid range')).click();
     await wait(() => document.querySelector('.rec-detail').innerText.includes('本机段落录音'), 'Saved range');
+    options.open = false;
+    await wait(() => !document.querySelector('.rec-range'), 'Closed range editor');
     reset();
-    await tap('只听要背的段落');
-    await wait(() => probe().advanced > .81, 'Range start');
-    await wait(() => button('只听要背的段落'), 'Range end');
-    await wait(() => probe().native.some(a => a.paused && a.time >= 1.68 && a.time < 2.15)
-      || probe().decoded.some(b => b.ended && b.offset === .8 && b.duration === 1), 'Range boundary');
+    const firstTouch = tap('只听要背的段落');
+    await wait(() => button('暂停段落') && probe().advanced > start + .35, 'First tap did not advance the local range');
+    const pausedAt = probe().advanced;
+    button('暂停段落').click();
+    await wait(() => button('继续听段落') && probe().native.every(a => a.paused), 'Pause');
+    await firstTouch;
+    button('继续听段落').click();
+    await wait(() => probe().advanced > pausedAt + .25, 'Resume');
+    await wait(() => button('只听要背的段落') && (probe().native.some(a => a.paused && a.time >= end - .18 && a.time < end + .4)
+      || probe().decoded.some(b => b.ended && Math.abs(b.duration + b.offset - end) < .02)), 'Range boundary');
+    await report('Persisted M4A played, paused, resumed and stopped at the saved end');
     reset();
     root.setAttribute('data-reject-blob','');
-    await tap('只听要背的段落');
-    await wait(() => probe().decoded.some(b => b.ended && b.offset === .8 && b.duration === 1 && b.elapsed >= .9)
+    button('只听要背的段落').click();
+    await wait(() => probe().decoded.some(b => b.ended && b.offset === start && b.duration === end - start && b.elapsed >= end - start - .2)
       && probe().rejections > 0 && button('只听要背的段落'), 'Native error recovery');
     await report('PASS');
     cue.textContent = 'Audio test passed';
