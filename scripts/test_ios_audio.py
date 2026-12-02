@@ -65,7 +65,19 @@ def test_recording():
 
     def tap(label):
         el = wait(lambda: button(label))
-        webdriver(prefix + "/element/" + next(iter(el.values())) + "/click", "POST", {})
+        point = js("""
+          const b = arguments[0];
+          b.scrollIntoView({block:'center', inline:'center', behavior:'instant'});
+          const r = b.getBoundingClientRect();
+          const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2);
+          return {x,y,visible:b.contains(document.elementFromPoint(x,y))};
+        """, el)
+        assert point.pop("visible"), (label, point)
+        actions = [{"type":"pointerMove", "origin":"viewport", "duration":0, **point},
+                   {"type":"pointerDown", "button":0}, {"type":"pause", "duration":100},
+                   {"type":"pointerUp", "button":0}]
+        webdriver(prefix + "/actions", "POST", {"actions":[{"type":"pointer", "id":"finger",
+                  "parameters":{"pointerType":"touch"}, "actions":actions}]})
 
     try:
         params = urlencode({"view": "library", "grade": 3, "term": "上", "entry": "3/上/背诵篇段/秋天的雨"})
