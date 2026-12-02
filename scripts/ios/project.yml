@@ -1,0 +1,30 @@
+name: SafariAudio
+options:
+  bundleIdPrefix: org.gushitoybox.tests
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    SWIFT_VERSION: "5.0"
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources: [Host.swift]
+  SafariAudioTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SafariAudioTests.swift]
+    dependencies:
+      - target: Host
+    settings:
+      base:
+        TEST_TARGET_NAME: Host
+schemes:
+  SafariAudio:
+    build:
+      targets:
+        Host: all
+    test:
+      targets: [SafariAudioTests]

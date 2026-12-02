@@ -1,0 +1,82 @@
+// The native XCTest taps the game's buttons. This script imports the fixture and checks audio timing.
+(async () => {
+  const root = document.documentElement;
+  const cue = document.createElement('div');
+  cue.setAttribute('role', 'heading');
+  cue.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647;background:white;color:black;pointer-events:none';
+  document.body.append(cue);
+  const probe = () => JSON.parse(root.dataset.audioProbe || '{}');
+  const button = label => [...document.querySelectorAll('button')].find(b => !b.disabled && b.innerText.trim() === label);
+  const reset = () => document.dispatchEvent(new Event('reset-probe'));
+  const report = message => fetch('/qa-result', {method:'POST', body:JSON.stringify({message, probe:probe(), ua:navigator.userAgent})});
+  let step = 0;
+  async function wait(check, description) {
+    const deadline = Date.now() + 35000;
+    while (Date.now() < deadline) {
+      const value = check();
+      if (value) return value;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw Error(description);
+  }
+  async function tap(label) {
+    const el = await wait(() => button(label), label);
+    el.scrollIntoView({block:'center', inline:'center', behavior:'instant'});
+    let trusted = false;
+    el.addEventListener('click', e => { trusted = e.isTrusted; }, {capture:true, once:true});
+    cue.textContent = 'Audio test step ' + ++step;
+    await report(cue.textContent);
+    await wait(() => trusted, 'Missing native tap on ' + label);
+  }
+  try {
+    if (!/iPhone.*Safari\//.test(navigator.userAgent)) throw Error('Expected Mobile Safari');
+    await wait(() => button('只听要背的段落'), 'Lesson ready');
+    if (!sessionStorage.iosFixtureReady) {
+      document.querySelector('.rec-own').open = true;
+      const file = await (await fetch('/fixture.m4a')).blob();
+      const data = new DataTransfer();
+      data.items.add(new File([file], '语音备忘录.m4a', {type:''}));
+      const input = document.querySelector('input[type=file]');
+      input.files = data.files;
+      input.dispatchEvent(new Event('change', {bubbles:true}));
+      await wait(() => button('听本机配音'), 'Import');
+      sessionStorage.iosFixtureReady = '1';
+      location.reload();
+      return;
+    }
+    await tap('听本机配音');
+    await wait(() => probe().advanced > .25, 'First tap did not advance the local recording');
+    await tap('暂停朗读');
+    await wait(() => button('继续听') && probe().native.every(a => a.paused), 'Pause');
+    reset();
+    await tap('继续听');
+    await wait(() => probe().advanced > .65, 'Resume');
+    await wait(() => button('听本机配音'), 'Recording ended');
+    await report('Persisted M4A played, paused and resumed');
+    document.querySelector('.rec-own').open = true;
+    await wait(() => Number(document.querySelector('.rec-range input[type=range]')?.max) > 3, 'File duration');
+    const fields = document.querySelectorAll('.rec-range input[type=number]');
+    [0.8, 1.8].forEach((n,i) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(fields[i], String(n));
+      fields[i].dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await tap('保存段落范围');
+    await wait(() => document.querySelector('.rec-detail').innerText.includes('本机段落录音'), 'Saved range');
+    reset();
+    await tap('只听要背的段落');
+    await wait(() => probe().advanced > .81, 'Range start');
+    await wait(() => button('只听要背的段落'), 'Range end');
+    await wait(() => probe().native.some(a => a.paused && a.time >= 1.68 && a.time < 2.15)
+      || probe().decoded.some(b => b.ended && b.offset === .8 && b.duration === 1), 'Range boundary');
+    reset();
+    root.setAttribute('data-reject-blob','');
+    await tap('只听要背的段落');
+    await wait(() => probe().decoded.some(b => b.ended && b.offset === .8 && b.duration === 1 && b.elapsed >= .9)
+      && probe().rejections > 0 && button('只听要背的段落'), 'Native error recovery');
+    await report('PASS');
+    cue.textContent = 'Audio test passed';
+  } catch (error) {
+    cue.textContent = 'Audio test failed';
+    await report('FAIL: ' + error.message);
+  }
+})();

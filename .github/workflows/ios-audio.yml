@@ -8,6 +8,7 @@ on:
       - '.github/workflows/ios-audio.yml'
       - 'scripts/test_ios_audio.py'
       - 'scripts/ios_audio_probe.js'
+      - 'scripts/ios/**'
       - 'src/audio/**'
       - 'src/storage/**'
       - 'src/components/RecitationLibrary.tsx'
@@ -31,8 +32,8 @@ jobs:
           echo "IPHONE_UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
-          sudo safaridriver --enable
-          xcrun simctl launch "$udid" com.apple.mobilesafari
+      - name: Prepare native UI tests
+        run: command -v xcodegen || brew install xcodegen
       - run: npm ci && npm run build
       - name: Play and seek a recording in Mobile Safari
         run: python3 scripts/test_ios_audio.py
