@@ -22,7 +22,15 @@ function gamePoem(gameId: keyof typeof grade4Poems, location: string, scope: str
 export const library4: LibraryEntry[] = [
   {
     ...upper,
+    kind: '古诗词', title: '汉江临眺（节选）',
+    location: '第一单元导语 · 第1页',
+    scope: '唐代王维，诗题又作《汉江临泛》。积累单元页选用的两句。',
+    lines: ['江流天地外，', '山色有无中。'],
+  },
+  {
+    ...upper,
     kind: '背诵篇段', title: '观潮',
+    passage: { label: '第3、4自然段' },
     location: '第1课 · 第2–4页',
     scope: '背诵第3、4自然段，依次写潮声传来、潮头由远及近。背诵要求见第4页。',
   },

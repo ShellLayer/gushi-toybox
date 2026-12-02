@@ -25,7 +25,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
   const wipedCellsRef = useRef<Set<number>>(new Set());
   const wipingRef = useRef(false);
 
-  const [mistCleared, setMistCleared] = useState(false);
+  const [mistCleared, setMistCleared] = useState(currentStep > 0);
   const [birdsAwake, setBirdsAwake] = useState<[boolean, boolean, boolean]>([false, false, false]);
   const [rainTaps, setRainTaps] = useState(0); // 0..2
   const [isRaining, setIsRaining] = useState(false);
@@ -55,7 +55,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
     };
   }, [currentStep, resetIdleTimer]);
 
-  const cancelHint = useSceneNarration(poem, currentStep, replaySignal, isTransitioningRef);
+  const cancelHint = useSceneNarration(poem, currentStep, replaySignal, isTransitioningRef, onPoemFinish);
 
   // Paint initial morning window mist
   useEffect(() => {

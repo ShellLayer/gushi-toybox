@@ -4,6 +4,8 @@ const DB_NAME = 'gushi_parent_voices_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'recordings';
 type RecordingKey = VoiceKey | `reading/${string}`;
+export type ReadingRange = { start: number; end: number };
+type StoredVoice = { blob: Blob; range?: ReadingRange };
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -24,10 +26,12 @@ function openDb(): Promise<IDBDatabase> {
 }
 
 export async function saveParentVoice(key: RecordingKey, blob: Blob): Promise<void> {
+  // Some WebKit storage modes accept ArrayBuffers but reject Blob/File values in IndexedDB.
+  const bytes = await blob.arrayBuffer();
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(blob, key);
+    tx.objectStore(STORE_NAME).put({ bytes, type: blob.type }, key);
     tx.oncomplete = () => {
       db.close();
       resolve();
@@ -39,7 +43,7 @@ export async function saveParentVoice(key: RecordingKey, blob: Blob): Promise<vo
   });
 }
 
-export async function getParentVoice(key: RecordingKey): Promise<Blob | null> {
+export async function getDeviceRecording(key: RecordingKey): Promise<StoredVoice | null> {
   try {
     const db = await openDb();
     return await new Promise((resolve) => {
@@ -47,7 +51,12 @@ export async function getParentVoice(key: RecordingKey): Promise<Blob | null> {
       const req = tx.objectStore(STORE_NAME).get(key);
       req.onsuccess = () => {
         db.close();
-        resolve(req.result instanceof Blob ? req.result : null);
+        const value = req.result;
+        if (value?.bytes instanceof ArrayBuffer) {
+          resolve({ blob: new Blob([value.bytes], { type: value.type }), range: value.range });
+        } else {
+          resolve(value instanceof Blob ? { blob: value } : value?.blob instanceof Blob ? value : null);
+        }
       };
       req.onerror = () => {
         db.close();
@@ -57,6 +66,26 @@ export async function getParentVoice(key: RecordingKey): Promise<Blob | null> {
   } catch {
     return null;
   }
+}
+
+export async function getParentVoice(key: RecordingKey): Promise<Blob | null> {
+  return (await getDeviceRecording(key))?.blob ?? null;
+}
+
+export async function saveReadingRange(key: `reading/${string}`, range: ReadingRange) {
+  const db = await openDb();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.get(key);
+    req.onsuccess = () => {
+      const value = req.result instanceof Blob ? { blob: req.result } : req.result;
+      if (!(value?.bytes instanceof ArrayBuffer || value?.blob instanceof Blob)) { tx.abort(); return; }
+      store.put({ ...value, range }, key);
+    };
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onabort = () => { db.close(); reject(tx.error ?? new Error('Recording unavailable')); };
+  });
 }
 
 export async function deleteParentVoice(key: RecordingKey): Promise<void> {

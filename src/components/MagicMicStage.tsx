@@ -22,6 +22,8 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
   const poem = POEMS[poemId];
   const particlesRef = useRef<ParticleCanvasHandle | null>(null);
   const micSessionRef = useRef<MicSession | null>(null);
+  const micRequest = useRef<AbortController | null>(null);
+  const replayRequest = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
 
   const [bloom, setBloom] = useState(0); // 0..100
@@ -39,13 +41,12 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
     setFinished(true);
     setBloom(100);
 
-    if (micSessionRef.current) {
-      const blob = await micSessionRef.current.stop();
-      micSessionRef.current = null;
-      if (mountedRef.current && blob) {
-        setRecordedBlob(blob);
-      }
-    }
+    const recording = micSessionRef.current?.stop();
+    micSessionRef.current = null;
+    micRequest.current?.abort();
+    const blob = await recording;
+    if (!mountedRef.current) return;
+    if (blob) setRecordedBlob(blob);
 
     soundEngine.playCelebration();
     particlesRef.current?.spawnConfetti(500, 290, 42);
@@ -54,11 +55,11 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
 
   useEffect(() => {
     mountedRef.current = true;
-    let active = true;
+    const request = micRequest.current = new AbortController();
 
     void (async () => {
       await voiceManager.speak('mic_invite');
-      if (!active || !mountedRef.current || finishedRef.current) return;
+      if (request.signal.aborted || finishedRef.current) return;
 
       const session = await startMicSession((lvl) => {
         if (!mountedRef.current || finishedRef.current) return;
@@ -78,12 +79,9 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
             void completeBloom();
           }
         }
-      });
+      }, request.signal);
 
-      if (!active || !mountedRef.current) {
-        await session.stop();
-        return;
-      }
+      if (request.signal.aborted) return;
 
       if (!session.supported) {
         setMicAvailable(false);
@@ -93,14 +91,18 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
     })();
 
     return () => {
-      active = false;
       mountedRef.current = false;
-      if (micSessionRef.current) {
-        void micSessionRef.current.stop();
-        micSessionRef.current = null;
-      }
+      request.abort();
+      replayRequest.current?.abort();
+      micSessionRef.current = null;
     };
   }, []);
+
+  const replayRecording = (blob: Blob, cutePitch: boolean) => {
+    replayRequest.current?.abort();
+    replayRequest.current = new AbortController();
+    void playRecordedAudio(blob, cutePitch, replayRequest.current.signal);
+  };
 
   const handleTapLotus = () => {
     soundEngine.unlockAudio();
@@ -286,7 +288,7 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
                   type="button"
                   onClick={() => {
                     soundEngine.unlockAudio();
-                    void playRecordedAudio(recordedBlob, false);
+                    replayRecording(recordedBlob, false);
                   }}
                   className="toy-btn"
                   style={{
@@ -302,7 +304,7 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
                   type="button"
                   onClick={() => {
                     soundEngine.unlockAudio();
-                    void playRecordedAudio(recordedBlob, true);
+                    replayRecording(recordedBlob, true);
                   }}
                   className="toy-btn"
                   style={{

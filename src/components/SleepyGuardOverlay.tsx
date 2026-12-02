@@ -8,6 +8,7 @@ interface SleepyGuardOverlayProps {
 export const SleepyGuardOverlay: React.FC<SleepyGuardOverlayProps> = ({ onRequestExtend }) => {
   return (
     <div
+      className="rest-screen" role="dialog" aria-modal="true" aria-label="护眼休息"
       style={{
         position: 'absolute',
         inset: 0,
@@ -23,6 +24,7 @@ export const SleepyGuardOverlay: React.FC<SleepyGuardOverlayProps> = ({ onReques
     >
       <button
         type="button"
+        autoFocus
         onClick={onRequestExtend}
         className="toy-btn"
         style={{

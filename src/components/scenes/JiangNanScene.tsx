@@ -81,7 +81,7 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
     };
   }, [currentStep, resetIdleTimer]);
 
-  const cancelHint = useSceneNarration(poem, currentStep, replaySignal, isTransitioningRef);
+  const cancelHint = useSceneNarration(poem, currentStep, replaySignal, isTransitioningRef, onPoemFinish);
 
   const advanceLine = useCallback(
     async () => {

@@ -1,18 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { POEMS } from './data/poems';
 import { soundEngine } from './audio/soundEngine';
 import { voiceManager } from './audio/voiceManager';
 import { readingFailureMessage, type ReadingFailure } from './audio/textbookPlayer';
 import {
   loadProgress,
+  changeProgress,
   recordPoemCompletion,
-  saveProgress,
-  resetAllProgress,
+  resetProgress,
+  subscribeProgress,
   updateEyeCareSettings,
   updatePlacedStickers,
 } from './storage/progressStore';
-import type { AppScreen, EyeCareSettings, PlacedSticker, PoemConfig, PoemId, PoemSceneProps, ProgressState } from './types';
-import { GRADES } from './types';
+import type { AppScreen, EyeCareSettings, PlacedSticker, PoemConfig, PoemId, PoemSceneProps, ProgressState, StickerId } from './types';
+import { navigate, readGrade, readScreen } from './navigation';
 import { HomeMap } from './components/HomeMap';
 import { RecitationLibrary } from './components/RecitationLibrary';
 import { MagicMicStage } from './components/MagicMicStage';
@@ -38,26 +39,43 @@ type GatePurpose = 'parentCenter' | 'extendSleep' | null;
 
 export const App: React.FC = () => {
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
-  const [screen, setScreen] = useState<AppScreen>(() => {
-    const query = new URLSearchParams(window.location.search);
-    const poem = query.get('poem');
-    if (poem === 'yonge' || poem === 'jiangnan' || poem === 'chunxiao') {
-      return { kind: 'poem', poemId: poem };
-    }
-    return { kind: query.get('view') === 'library' ? 'library' : 'home' };
-  });
-  const [grade, setGrade] = useState<PoemConfig['grade']>(() => {
-    const selected = new URLSearchParams(window.location.search).get('grade');
-    return GRADES.find((item) => String(item) === selected) ?? 1;
-  });
+  const [screen, setScreen] = useState<AppScreen>(readScreen);
+  const grade = readGrade();
+  const rewardRequest = useRef<symbol | null>(null);
   const [poemStep, setPoemStep] = useState(0);
   const [replaySignal, setReplaySignal] = useState(0);
 
   const [gatePurpose, setGatePurpose] = useState<GatePurpose>(null);
   const [showParentCenter, setShowParentCenter] = useState(false);
   const [sleepGuardOpen, setSleepGuardOpen] = useState(false);
-  const [activeSeconds, setActiveSeconds] = useState(0);
+  const activeSeconds = useRef(0);
   const [readingNotice, setReadingNotice] = useState<'loading' | 'retrying' | ReadingFailure | null>(null);
+
+  useEffect(() => {
+    const refresh = () => setProgress(loadProgress());
+    const unsubscribe = subscribeProgress(refresh);
+    refresh();
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    const sync = () => {
+      rewardRequest.current = null;
+      voiceManager.stopSpeech();
+      setShowParentCenter(false);
+      setGatePurpose(null);
+      setReadingNotice(null);
+      setPoemStep(0);
+      setReplaySignal(0);
+      setScreen(readScreen());
+    };
+    window.addEventListener('popstate', sync);
+    window.addEventListener('gushi-navigate', sync);
+    return () => {
+      window.removeEventListener('popstate', sync);
+      window.removeEventListener('gushi-navigate', sync);
+    };
+  }, []);
 
   useEffect(() => {
     let timer = 0;
@@ -74,11 +92,26 @@ export const App: React.FC = () => {
 
   // Sync background music preference
   useEffect(() => {
-    const syncBgm = () => soundEngine.setBgmActive(progress.settings.bgmEnabled && !document.hidden);
+    const syncBgm = () => soundEngine.setBgmActive(progress.settings.bgmEnabled && !sleepGuardOpen && !document.hidden);
     syncBgm();
     document.addEventListener('visibilitychange', syncBgm);
     return () => document.removeEventListener('visibilitychange', syncBgm);
-  }, [progress.settings.bgmEnabled]);
+  }, [progress.settings.bgmEnabled, sleepGuardOpen]);
+
+  const startBreak = useCallback(() => {
+    voiceManager.stopSpeech();
+    setGatePurpose(null);
+    setShowParentCenter(false);
+    setReadingNotice(null);
+    setSleepGuardOpen(true);
+    activeSeconds.current = 0;
+  }, []);
+
+  useEffect(() => {
+    if (!sleepGuardOpen) return;
+    void voiceManager.speak('sleep_guard');
+    return () => voiceManager.stopSpeech();
+  }, [sleepGuardOpen]);
 
   // Eye-care active usage timer
   useEffect(() => {
@@ -86,84 +119,57 @@ export const App: React.FC = () => {
     if (limitMin <= 0 || sleepGuardOpen) return;
 
     const timer = window.setInterval(() => {
-      setActiveSeconds((prev) => {
-        const next = prev + 1;
-        if (next >= limitMin * 60) {
-          setSleepGuardOpen(true);
-          voiceManager.stopSpeech();
-          void voiceManager.speak('sleep_guard');
-          return 0;
-        }
-        return next;
-      });
+      if (!document.hidden && ++activeSeconds.current >= limitMin * 60) startBreak();
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [progress.settings.limitMinutes, sleepGuardOpen]);
-
-  // Prevent unused state warning while exposing future readout if needed
-  void activeSeconds;
+  }, [progress.settings.limitMinutes, sleepGuardOpen, startBreak]);
 
   const handleEnterPoem = (poemId: PoemId) => {
-    voiceManager.stopSpeech();
-    setReadingNotice(null);
-    setPoemStep(0);
-    setReplaySignal(0);
-    setScreen({ kind: 'poem', poemId });
+    navigate({ poem: poemId });
   };
 
   const selectGrade = (next: PoemConfig['grade']) => {
-    setGrade(next);
-    const url = new URL(window.location.href);
-    url.searchParams.set('grade', String(next));
-    window.history.replaceState(window.history.state, '', url);
+    navigate({ grade: String(next), entry: null }, 'replace');
   };
 
   const openLibrary = () => {
-    voiceManager.stopSpeech();
-    const url = new URL(window.location.href);
-    url.searchParams.set('view', 'library');
-    url.searchParams.set('grade', String(grade));
-    window.history.replaceState(window.history.state, '', url);
-    setScreen({ kind: 'library' });
+    navigate({ view: 'library', grade: String(grade) });
   };
 
   const goHome = () => {
-    voiceManager.stopSpeech();
-    const url = new URL(window.location.href);
-    for (const key of ['view', 'term', 'entry']) url.searchParams.delete(key);
-    window.history.replaceState(window.history.state, '', url);
-    setScreen({ kind: 'home' });
+    navigate({ view: null, term: null, entry: null, poem: null }, 'up');
   };
 
   const handleBackHome = () => {
-    voiceManager.stopSpeech();
-    setReadingNotice(null);
-    setPoemStep(0);
-    const url = new URL(window.location.href);
-    url.searchParams.delete('poem');
-    window.history.replaceState(window.history.state, '', url);
-    setScreen({ kind: url.searchParams.get('view') === 'library' ? 'library' : 'home' });
+    if (screen.kind === 'garden') goHome();
+    else navigate({ poem: null }, 'up');
   };
 
   const handleFinishInteractiveScene = (poemId: PoemId) => {
     setScreen({ kind: 'mic', poemId });
   };
 
-  const handleFinishMic = (poemId: PoemId) => {
-    const { next, newlyUnlocked } = recordPoemCompletion(progress, poemId);
-    setProgress(next);
-    setScreen({ kind: 'reward', poemId, newlyUnlocked });
+  const handleFinishMic = async (poemId: PoemId) => {
+    if (rewardRequest.current) return;
+    const ticket = rewardRequest.current = Symbol();
+    let newlyUnlocked: StickerId[] = [];
+    await changeProgress(prev => {
+      const result = recordPoemCompletion(prev, poemId);
+      newlyUnlocked = result.newlyUnlocked;
+      return result.next;
+    });
+    if (rewardRequest.current === ticket) setScreen({ kind: 'reward', poemId, newlyUnlocked });
   };
 
-  const handleUpdatePlaced = (placed: PlacedSticker[]) => {
-    setProgress((prev) => updatePlacedStickers(prev, placed));
+  const handleUpdatePlaced = (item: PlacedSticker, action: 'add' | 'move') => {
+    void changeProgress(prev => updatePlacedStickers(prev, item, action));
   };
 
   const handleUpdateSettings = (patch: Partial<EyeCareSettings>) => {
-    setProgress((prev) => updateEyeCareSettings(prev, patch));
+    void changeProgress(prev => updateEyeCareSettings(prev, patch));
     if (typeof patch.limitMinutes === 'number') {
-      setActiveSeconds(0);
+      activeSeconds.current = 0;
     }
   };
 
@@ -174,7 +180,7 @@ export const App: React.FC = () => {
       setShowParentCenter(true);
     } else if (purpose === 'extendSleep') {
       setSleepGuardOpen(false);
-      setActiveSeconds(0);
+      activeSeconds.current = 0;
     }
   };
 
@@ -188,6 +194,7 @@ export const App: React.FC = () => {
       }}
     >
       <div className="stage-frame">
+        {!sleepGuardOpen && <>
         {readingNotice && <div className="reading-notice" role="status">
           {readingNotice === 'loading' ? '正在加载真人朗读…' : readingNotice === 'retrying' ? '正在重连真人录音…'
             : readingFailureMessage(readingNotice) + '。已切换到备用朗读。'}
@@ -199,22 +206,17 @@ export const App: React.FC = () => {
             progress={progress}
             onSelectPoem={handleEnterPoem}
             onOpenLibrary={openLibrary}
-            onOpenGarden={() => {
-              voiceManager.stopSpeech();
-              setScreen({ kind: 'garden' });
-            }}
+            onOpenGarden={() => navigate({ view: 'garden' })}
             onOpenParentGate={() => setGatePurpose('parentCenter')}
           />
         )}
 
         {screen.kind === 'library' && (
-          <RecitationLibrary grade={grade} onGrade={selectGrade} onHome={goHome} onGame={handleEnterPoem}
-            practised={progress.practisedReadings} onPractise={(id) => setProgress(prev => {
+          <RecitationLibrary grade={grade} onHome={goHome} onGame={handleEnterPoem}
+            practised={progress.practisedReadings} onPractise={(id, marked) => void changeProgress(prev => {
               const marks = new Set(prev.practisedReadings);
-              if (marks.has(id)) marks.delete(id); else marks.add(id);
-              const next = { ...prev, practisedReadings: [...marks] };
-              saveProgress(next);
-              return next;
+              if (marked) marks.add(id); else marks.delete(id);
+              return { ...prev, practisedReadings: [...marks] };
             })} />
         )}
 
@@ -261,7 +263,7 @@ export const App: React.FC = () => {
           <StickerRewardModal
             poemId={screen.poemId}
             newlyUnlocked={screen.newlyUnlocked}
-            onGoGarden={() => setScreen({ kind: 'garden' })}
+            onGoGarden={() => navigate({ view: 'garden', poem: null, entry: null, term: null }, 'replace')}
             onBackHome={handleBackHome}
           />
         )}
@@ -274,24 +276,18 @@ export const App: React.FC = () => {
           />
         )}
 
-        {sleepGuardOpen && (
-          <SleepyGuardOverlay onRequestExtend={() => setGatePurpose('extendSleep')} />
-        )}
-
         {showParentCenter && (
           <ParentCenterModal
             progress={progress}
             onUpdateSettings={handleUpdateSettings}
-            onPreviewSleepGuard={() => {
-              setShowParentCenter(false);
-              setSleepGuardOpen(true);
-              void voiceManager.speak('sleep_guard');
-            }}
-            onResetProgress={() => {
-              setProgress((prev) => resetAllProgress(prev));
-            }}
+            onPreviewSleepGuard={startBreak}
+            onResetProgress={scope => void changeProgress(prev => resetProgress(prev, scope))}
             onClose={() => setShowParentCenter(false)}
           />
+        )}
+        </>}
+        {sleepGuardOpen && (
+          <SleepyGuardOverlay onRequestExtend={() => setGatePurpose('extendSleep')} />
         )}
 
         {gatePurpose !== null && (

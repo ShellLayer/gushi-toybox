@@ -2,6 +2,8 @@ import type { EyeCareSettings, PlacedSticker, PoemId, ProgressState, StickerId }
 import { POEMS, STICKERS } from '../data/poems';
 
 const STORAGE_KEY = 'gushi_toybox_v1';
+const CHANGED = 'gushi-progress-changed';
+let volatileProgress: ProgressState | null = null;
 
 const DEFAULT_PROGRESS: ProgressState = {
   completedPoems: [],
@@ -16,6 +18,7 @@ const DEFAULT_PROGRESS: ProgressState = {
 };
 
 export function loadProgress(): ProgressState {
+  if (volatileProgress) return volatileProgress;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_PROGRESS);
@@ -43,12 +46,53 @@ export function loadProgress(): ProgressState {
   }
 }
 
-export function saveProgress(state: ProgressState): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore quota errors on restricted storage modes
-  }
+export function subscribeProgress(refresh: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY || event.key === null) refresh();
+  };
+  window.addEventListener('storage', onStorage);
+  window.addEventListener(CHANGED, refresh);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener(CHANGED, refresh);
+  };
+}
+
+// A read-write IndexedDB transaction also serializes tabs in browsers without Web Locks.
+function withDatabaseLock<T>(write: () => T): Promise<T> {
+  return new Promise(resolve => {
+    let opening: IDBOpenDBRequest;
+    try { opening = indexedDB.open('gushi_progress_lock', 1); }
+    catch { resolve(write()); return; }
+    opening.onupgradeneeded = () => opening.result.createObjectStore('writes');
+    opening.onerror = () => resolve(write());
+    opening.onsuccess = () => {
+      const db = opening.result;
+      const tx = db.transaction('writes', 'readwrite');
+      let result: { value: T } | undefined;
+      tx.objectStore('writes').get(0).onsuccess = () => { result = { value: write() }; };
+      const finish = () => { db.close(); resolve(result ? result.value : write()); };
+      tx.oncomplete = finish;
+      tx.onabort = finish;
+    };
+  });
+}
+
+export function changeProgress(update: (current: ProgressState) => ProgressState): Promise<ProgressState> {
+  const write = () => {
+    const next = update(loadProgress());
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      volatileProgress = null;
+    } catch {
+      volatileProgress = next;
+    }
+    window.dispatchEvent(new Event(CHANGED));
+    return next;
+  };
+  if (navigator.locks) return navigator.locks.request(STORAGE_KEY, write);
+  if (typeof indexedDB !== 'undefined') return withDatabaseLock(write);
+  return Promise.resolve(write());
 }
 
 export function recordPoemCompletion(
@@ -85,7 +129,6 @@ export function recordPoemCompletion(
     placedStickers: nextPlaced,
     flowerCount: prev.flowerCount + 1,
   };
-  saveProgress(next);
   return { next, newlyUnlocked };
 }
 
@@ -100,28 +143,22 @@ export function updateEyeCareSettings(
       ...patch,
     },
   };
-  saveProgress(next);
   return next;
 }
 
 export function updatePlacedStickers(
   prev: ProgressState,
-  placedStickers: PlacedSticker[],
+  item: PlacedSticker,
+  action: 'add' | 'move',
 ): ProgressState {
-  const next: ProgressState = {
-    ...prev,
-    placedStickers,
-  };
-  saveProgress(next);
-  return next;
+  if (!prev.unlockedStickers.includes(item.stickerId)) return prev;
+  if (action === 'move') return { ...prev, placedStickers: prev.placedStickers.map(
+    p => p.instanceId === item.instanceId ? { ...p, x: item.x, y: item.y } : p) };
+  if (prev.placedStickers.filter(p => p.stickerId === item.stickerId).length >= 2) return prev;
+  return { ...prev, placedStickers: [...prev.placedStickers, item] };
 }
 
-export function resetAllProgress(prev: ProgressState): ProgressState {
-  const next: ProgressState = {
-    ...structuredClone(DEFAULT_PROGRESS),
-    practisedReadings: [...prev.practisedReadings],
-    settings: { ...prev.settings },
-  };
-  saveProgress(next);
-  return next;
+export function resetProgress(prev: ProgressState, scope: 'stickers' | 'all'): ProgressState {
+  if (scope === 'stickers') return { ...prev, unlockedStickers: [], placedStickers: [] };
+  return { ...structuredClone(DEFAULT_PROGRESS), settings: { ...prev.settings } };
 }

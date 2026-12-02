@@ -297,6 +297,7 @@ body,
 .reward-actions .toy-btn { padding: 14px 28px; font-size: 20px; }
 
 @media (orientation: portrait) {
+  .stage-frame:has(.rest-screen) { width: 100%; height: 100%; }
   .stage-frame:has(.poem-screen, .mic-stage, .reward-stage) {
     width: min(100%, 780px);
     height: auto;
@@ -334,3 +335,10 @@ body,
   .reward-actions { gap: 9px; }
   .reward-actions .toy-btn { min-height: 44px; padding: 10px 14px; font-size: 16px; }
 }
+.progress-reset {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+  border: 1px solid #bd8d82; border-radius: 10px; background: #fdf3f1;
+  color: #863f32; font: inherit; font-size: 14px; cursor: pointer;
+}
+.progress-reset-confirm p { margin-block: 5px 9px; }
+.progress-reset-confirm button + button { margin-left: 8px; }

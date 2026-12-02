@@ -1,0 +1,45 @@
+import { POEMS } from './data/poems';
+import { GRADES, type AppScreen, type PoemId } from './types';
+
+type Parameters = Partial<Record<'view' | 'poem' | 'grade' | 'term' | 'entry', string | null>>;
+export type Navigate = (params: Parameters, mode?: 'push' | 'replace' | 'up') => void;
+
+export function readScreen(): AppScreen {
+  const params = new URLSearchParams(location.search);
+  const poem = params.get('poem');
+  if (poem && Object.hasOwn(POEMS, poem)) return { kind: 'poem', poemId: poem as PoemId };
+  if (params.get('view') === 'garden') return { kind: 'garden' };
+  return { kind: params.get('view') === 'library' ? 'library' : 'home' };
+}
+
+export function readGrade() {
+  const value = new URLSearchParams(location.search).get('grade');
+  return GRADES.find(g => String(g) === value) ?? 1;
+}
+
+function level(url: URL) {
+  if (url.searchParams.has('poem')) return 'poem';
+  if (url.searchParams.get('view') === 'library') return url.searchParams.has('entry') ? 'entry' : 'library';
+  return url.searchParams.get('view') === 'garden' ? 'garden' : 'home';
+}
+
+// Only traverse entries created inside the game. Direct links also have a working in-game back button.
+export function navigate(params: Parameters, mode: 'push' | 'replace' | 'up' = 'push') {
+  const url = new URL(location.href);
+  for (const [key, value] of Object.entries(params)) {
+    if (value == null) url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  if (url.href === location.href) return;
+  const trail: string[] = history.state?.gushiTrail ?? [];
+  if (mode === 'up') {
+    const index = trail.lastIndexOf(level(url));
+    if (index >= 0) { history.go(index - trail.length); return; }
+  }
+  if (mode === 'push') {
+    history.pushState({ gushiTrail: [...trail, level(new URL(location.href))] }, '', url);
+  } else {
+    history.replaceState({ ...history.state, gushiTrail: trail }, '', url);
+  }
+  window.dispatchEvent(new Event('gushi-navigate'));
+}

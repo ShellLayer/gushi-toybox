@@ -63,7 +63,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
     };
   }, [currentStep, resetIdleTimer]);
 
-  const cancelHint = useSceneNarration(poem, currentStep, replaySignal, isTransitioningRef);
+  const cancelHint = useSceneNarration(poem, currentStep, replaySignal, isTransitioningRef, onPoemFinish);
 
   const advanceWithVoice = useCallback(
     async (lineKey: 'yonge_1' | 'yonge_2' | 'yonge_3' | 'yonge_4', nextStep: number) => {

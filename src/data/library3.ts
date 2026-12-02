@@ -51,6 +51,7 @@ export const library3: LibraryEntry[] = [
   {
     ...upper,
     kind: '背诵篇段', title: '秋天的雨',
+    passage: { label: '第2自然段' },
     location: '第6课 · 第19–20页',
     scope: '背诵第2自然段，描写秋雨给树叶、田野、果树和菊花带来的颜色。背诵要求见第20页。',
   },
@@ -108,6 +109,7 @@ export const library3: LibraryEntry[] = [
   {
     ...upper,
     kind: '背诵篇段', title: '大自然的声音',
+    passage: { label: '第2、3自然段' },
     location: '第21课 · 第86–87页',
     scope: '背诵第2、3自然段。第2段写风，第3段写水。两段正文在第86页，背诵要求在第87页。',
     audioPage: 'https://tv.cctv.com/2022/07/29/VIDEWVmjMKlAwRsTgkkoWMqT220729.shtml',
@@ -151,16 +153,18 @@ export const library3: LibraryEntry[] = [
   {
     ...lower,
     kind: '背诵篇段', title: '燕子',
+    passage: { label: '第1、2自然段', official: [{ start: 12.0, end: 71.4 }] },
     location: '第2课 · 第4–5页',
-    scope: '背诵第1、2自然段，依次写燕子的外形和春天的景物。要求见第5页。官方录音朗读整课。',
+    scope: '背诵第1、2自然段，依次写燕子的外形和春天的景物。要求见第5页。',
     audioPage: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/snjxc/20231226/t20231226_526534582.html',
     audioSrc: 'https://mediastorage.cnr.cn/record/video/cnr/CNRCDP/2023/1219/2036dcd281c951702949424178691431/2036dcd281c951702949424178691431.m3u8?auth=41624eb80f20787629a063a2db3af431',
   },
   {
     ...lower,
     kind: '背诵篇段', title: '荷花',
+    passage: { label: '第2、3自然段', official: [{ start: 22.7, end: 73.3 }] },
     location: '第3课 · 第6–7页',
-    scope: '背诵第2、3自然段。第2段写荷叶间荷花的各种姿态，第3段写一池荷花如画。要求见第7页。官方录音朗读整课。',
+    scope: '背诵第2、3自然段。第2段写荷叶间荷花的各种姿态，第3段写一池荷花如画。要求见第7页。',
     audioPage: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/snjxc/20231226/t20231226_526534585.html',
     audioSrc: 'https://mediastorage.cnr.cn/record/video/cnr/CNRCDP/2023/1219/02e24c92bb4341702949951900568537/02e24c92bb4341702949951900568537.m3u8?auth=ac1cc9126c1a834683973a19822ff7f1',
   },
@@ -244,8 +248,9 @@ export const library3: LibraryEntry[] = [
   {
     ...lower,
     kind: '背诵篇段', title: '火烧云',
+    passage: { label: '第3至6自然段', official: [{ start: 62.5, end: 157.0 }] },
     location: '第22课 · 第84–86页',
-    scope: '背诵第3至6自然段，依次写火烧云的颜色和马、狗、狮子三种形状。要求见第86页。官方录音朗读整课。',
+    scope: '背诵第3至6自然段，依次写火烧云的颜色和马、狗、狮子三种形状。要求见第86页。',
     audioPage: 'https://www.cnr.cn/jy/eduzt/ywkwsfsd/jdld/snjxc/20231226/t20231226_526534686.html',
     audioSrc: 'https://mediastorage.cnr.cn/record/video/cnr/CNRCDP/2023/1219/356df753025021702961203283591149/356df753025021702961203283591149.m3u8?auth=de2566fdc0bf9c5d95a9d1ab32ced52f',
   },

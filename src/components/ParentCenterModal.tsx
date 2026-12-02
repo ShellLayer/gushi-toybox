@@ -13,7 +13,7 @@ interface ParentCenterModalProps {
   progress: ProgressState;
   onUpdateSettings: (patch: Partial<EyeCareSettings>) => void;
   onPreviewSleepGuard: () => void;
-  onResetProgress: () => void;
+  onResetProgress: (scope: 'stickers' | 'all') => void;
   onClose: () => void;
 }
 
@@ -34,10 +34,12 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
 }) => {
   const [recordedKeys, setRecordedKeys] = useState<Set<VoiceKey>>(new Set());
   const [recordingKey, setRecordingKey] = useState<VoiceKey | null>(null);
+  const [waitingForMic, setWaitingForMic] = useState(false);
   const [micNotice, setMicNotice] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmReset, setConfirmReset] = useState<'stickers' | 'all' | null>(null);
 
   const micSessionRef = useRef<MicSession | null>(null);
+  const micRequest = useRef<AbortController | null>(null);
 
   const refreshKeys = async () => {
     const keys = await getAllRecordedKeys();
@@ -47,36 +49,41 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
   useEffect(() => {
     void refreshKeys();
     return () => {
-      if (micSessionRef.current) {
-        void micSessionRef.current.stop();
-        micSessionRef.current = null;
-      }
+      micRequest.current?.abort();
+      micSessionRef.current = null;
+      voiceManager.stopSpeech();
     };
   }, []);
 
   const handleToggleRecord = async (key: VoiceKey) => {
     setMicNotice(null);
-    // Stop current recording if active
-    if (recordingKey === key && micSessionRef.current) {
-      const blob = await micSessionRef.current.stop();
-      micSessionRef.current = null;
+    const previous = micSessionRef.current;
+    micSessionRef.current = null;
+    micRequest.current?.abort();
+    if (recordingKey === key) {
       setRecordingKey(null);
-      if (blob) {
-        await saveParentVoice(key, blob);
-        await refreshKeys();
+      setWaitingForMic(false);
+      try {
+        const blob = await previous?.stop();
+        if (blob) {
+          await saveParentVoice(key, blob);
+          await refreshKeys();
+        }
+      } catch {
+        setMicNotice('录音未能保存，请检查浏览器存储空间后重试。');
       }
       return;
     }
 
-    // If another key was recording, stop it first
-    if (micSessionRef.current) {
-      await micSessionRef.current.stop();
-      micSessionRef.current = null;
-    }
-
+    const request = micRequest.current = new AbortController();
+    setRecordingKey(key);
+    setWaitingForMic(true);
     voiceManager.stopSpeech();
-    const session = await startMicSession(() => {});
-    if (!session.supported) {
+    const session = await startMicSession(() => {}, request.signal);
+    if (request.signal.aborted) return;
+    setWaitingForMic(false);
+    if (!session.recordable) {
+      request.abort();
       setRecordingKey(null);
       setMicNotice(
         '无法打开麦克风：请确认浏览器已授予录音权限，且使用 localhost 或 HTTPS 打开页面。',
@@ -84,7 +91,6 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
       return;
     }
     micSessionRef.current = session;
-    setRecordingKey(key);
   };
 
   const handleDeleteRecord = async (key: VoiceKey) => {
@@ -232,48 +238,20 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
                 <span>预览护眼休息界面</span>
               </button>
 
-              {!confirmReset ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    border: '2px solid #E8CFC9',
-                    background: '#FDF3F1',
-                    color: '#B24B39',
-                    borderRadius: 12,
-                    padding: '8px 14px',
-                    fontWeight: 700,
-                    fontSize: 14,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <RotateCcw size={16} />
-                  <span>重置贴纸进度</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetProgress();
-                    setConfirmReset(false);
-                  }}
-                  style={{
-                    border: '2px solid #E56B55',
-                    background: '#E56B55',
-                    color: '#FFFDF7',
-                    borderRadius: 12,
-                    padding: '8px 14px',
-                    fontWeight: 700,
-                    fontSize: 14,
-                    cursor: 'pointer',
-                  }}
-                >
-                  确认清空已解锁贴纸？
-                </button>
-              )}
+              {confirmReset === null ? <>
+                <button type="button" className="progress-reset" onClick={() => setConfirmReset('stickers')}>
+                  <RotateCcw size={16}/>重置贴纸进度</button>
+                <button type="button" className="progress-reset" onClick={() => setConfirmReset('all')}>
+                  <Trash2 size={16}/>清空全部学习进度</button>
+              </> : <div className="progress-reset-confirm">
+                <p>{confirmReset === 'stickers' ? '将清空已解锁和摆放的贴纸。'
+                  : '将清空已完成的古诗、小红花、贴纸和所有诵读练习标记。'}</p>
+                <button type="button" className="progress-reset" onClick={() => setConfirmReset(null)}>取消</button>
+                <button type="button" className="progress-reset" onClick={() => {
+                  onResetProgress(confirmReset);
+                  setConfirmReset(null);
+                }}>{confirmReset === 'stickers' ? '确认清空贴纸' : '确认清空全部学习进度'}</button>
+              </div>}
             </div>
           </section>
 
@@ -389,7 +367,7 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
                               }}
                             >
                               {isRec ? <Square size={14} /> : <Mic size={14} />}
-                              <span>{isRec ? '停止保存' : '录音'}</span>
+                              <span>{isRec ? (waitingForMic ? '取消等待' : '停止保存') : '录音'}</span>
                             </button>
 
                             <button

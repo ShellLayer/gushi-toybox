@@ -11,7 +11,7 @@ import { StickerArt } from './StickerArt';
 
 interface StickerGardenProps {
   progress: ProgressState;
-  onUpdatePlaced: (placed: PlacedSticker[]) => void;
+  onUpdatePlaced: (item: PlacedSticker, action: 'add' | 'move') => void;
   onBackHome: () => void;
 }
 
@@ -100,11 +100,8 @@ export const StickerGarden: React.FC<StickerGardenProps> = ({
 
     const clampedX = Math.max(85, Math.min(915, drag.origX + dx));
     const clampedY = Math.max(120, Math.min(460, drag.origY + dy));
-    onUpdatePlaced(
-      progress.placedStickers.map((p) =>
-        p.instanceId === drag.instanceId ? { ...p, x: clampedX, y: clampedY } : p,
-      ),
-    );
+    const item = progress.placedStickers.find(p => p.instanceId === drag.instanceId);
+    if (item) onUpdatePlaced({ ...item, x: clampedX, y: clampedY }, 'move');
   };
 
   const handleSvgPointerUp = (e: React.PointerEvent) => {
@@ -145,7 +142,7 @@ export const StickerGarden: React.FC<StickerGardenProps> = ({
       y: jitterY,
       scale: 1,
     };
-    onUpdatePlaced([...progress.placedStickers, newItem]);
+    onUpdatePlaced(newItem, 'add');
     triggerStickerSing(stickerId, jitterX, jitterY, newItem.instanceId);
   };
 
