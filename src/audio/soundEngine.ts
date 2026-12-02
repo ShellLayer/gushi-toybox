@@ -1,4 +1,5 @@
 import type { SoundEffectType } from '../types';
+import { classroomMuted } from '../classroom';
 
 const PENTATONIC_FREQS = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
 const LULLABY_PATTERN = [0, 2, 3, 4, 3, 2, 1, 2, 4, 5, 4, 3, 2, 0];
@@ -14,7 +15,7 @@ class SoundEngine {
   private noteCounter = 0;
 
   private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
+    if (typeof window === 'undefined' || classroomMuted) return null;
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||

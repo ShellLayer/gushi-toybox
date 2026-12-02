@@ -1,4 +1,5 @@
 import type Hls from 'hls.js';
+import { classroomMuted } from '../classroom';
 import type { ReadingClip } from '../types';
 import { soundEngine } from './soundEngine';
 import { playDecodedRecording } from './localRecording';
@@ -46,6 +47,7 @@ class TextbookPlayer {
 
   play(clip: ReadingClip, onTime?: (seconds: number) => void): Promise<ReadingResult> {
     this.stop();
+    if (classroomMuted) return Promise.resolve({ status: 'stopped' });
     const file = clip.localFile;
     if (!file) return this.playMedia(clip, onTime);
     // Unlock Web Audio in this tap. A later blob URL error arrives outside the iOS gesture.

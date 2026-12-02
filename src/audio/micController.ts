@@ -1,3 +1,4 @@
+import { classroomMuted } from '../classroom';
 import { playDecodedRecording } from './localRecording';
 import { soundEngine } from './soundEngine';
 
@@ -136,7 +137,7 @@ export async function startMicSession(
 }
 
 export async function playRecordedAudio(blob: Blob, cutePitchMode: boolean, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return;
+  if (classroomMuted || signal.aborted) return;
   const rate = cutePitchMode ? 1.28 : 1;
   const ctx = soundEngine.recordingContext();
   if (ctx) {
