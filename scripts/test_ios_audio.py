@@ -54,6 +54,12 @@ def test_recording():
     def js(script, *args):
         return webdriver(prefix + "/execute/sync", "POST", {"script": script, "args": args})
 
+    def probe():
+        return js("return JSON.parse(document.documentElement.dataset.audioProbe || '{}')")
+
+    def reset_probe():
+        js("document.dispatchEvent(new Event('reset-probe'))")
+
     def button(label):
         return js("return [...document.querySelectorAll('button')].find(b => !b.disabled && b.innerText.trim() === arguments[0])", label)
 
@@ -63,7 +69,7 @@ def test_recording():
 
     try:
         params = urlencode({"view": "library", "grade": 3, "term": "上", "entry": "3/上/背诵篇段/秋天的雨"})
-        webdriver(prefix + "/url", "POST", {"url": "http://127.0.0.1:4173/?" + params})
+        webdriver(prefix + "/url", "POST", {"url": "http://127.0.0.1:4173/ios-test.html?" + params})
         ua = js("return navigator.userAgent")
         print(ua, flush=True)
         assert "iPhone" in ua and "Safari/" in ua, ua
@@ -81,42 +87,13 @@ def test_recording():
         wait(lambda: button("听本机配音"))
         webdriver(prefix + "/refresh", "POST", {})
         wait(lambda: button("听本机配音"))
-        js("""
-          window.localMedia = [];
-          window.buffers = [];
-          window.touches = [];
-          window.samples = [];
-          document.addEventListener('click', e => touches.push([e.isTrusted, e.target.closest('button')?.textContent]), true);
-          const play = HTMLMediaElement.prototype.play;
-          HTMLMediaElement.prototype.play = function() {
-            if (this.src.startsWith('blob:')) {
-              window.localMedia.push(this);
-              if (window.rejectBlob) return Promise.reject(new DOMException('Test file playback error', 'NotSupportedError'));
-            }
-            return play.call(this);
-          };
-          const start = AudioBufferSourceNode.prototype.start;
-          AudioBufferSourceNode.prototype.start = function(when, offset, duration) {
-            if (this.buffer?.duration > 11.8 && this.buffer.duration < 12.3) {
-              const record = {node:this, offset, duration, began:this.context.currentTime, ended:false};
-              window.buffers.push(record);
-              this.addEventListener('ended', () => record.ended = true, {once:true});
-            }
-            return start.apply(this, arguments);
-          };
-          window.advanced = n => localMedia.some(a => !a.paused && !a.muted && a.currentTime > n)
-            || buffers.some(b => !b.ended && b.node.context.state === 'running'
-              && b.offset + b.node.context.currentTime - b.began > n);
-          setInterval(() => {
-            for (const a of new Set(localMedia)) if (!a.paused && !a.muted && !a.seeking && a.readyState >= 2) samples.push(a.currentTime);
-          }, 40);
-        """)
         tap("听本机配音")
-        wait(lambda: js("return advanced(.2)"))
+        wait(lambda: probe().get("advanced", 0) > .2)
         tap("暂停朗读")
-        assert js("return localMedia.every(a => a.paused)")
+        wait(lambda: all(a["paused"] for a in probe()["native"]))
+        reset_probe()
         tap("继续听")
-        wait(lambda: js("return advanced(.55)"))
+        wait(lambda: probe().get("advanced", 0) > .55)
         wait(lambda: button("听本机配音"))
         print("Persisted AAC recording started on the first tap, paused, resumed and ended.", flush=True)
         js("document.querySelector('.rec-own').open = true")
@@ -130,25 +107,25 @@ def test_recording():
         """)
         tap("保存段落范围")
         wait(lambda: js("return document.querySelector('.rec-detail').innerText.includes('本机段落录音')"))
-        js("samples.length = 0; buffers.length = 0")
+        reset_probe()
         tap("只听要背的段落")
-        wait(lambda: js("return samples.some(t => t >= .8 && t < 1.8) || buffers.some(b => b.offset === .8 && b.duration === 1)"))
+        wait(lambda: probe().get("advanced", 0) > .81)
         wait(lambda: button("只听要背的段落"))
-        assert js("""return localMedia.some(a => a.paused && a.currentTime >= 1.68 && a.currentTime < 2.15)
-            || buffers.some(b => b.ended && b.offset === .8 && b.duration === 1)""")
+        result = probe()
+        assert any(a["paused"] and 1.68 <= a["time"] < 2.15 for a in result["native"]) or any(
+            b["ended"] and b["offset"] == .8 and b["duration"] == 1 for b in result["decoded"]), result
         print("Selected interval played and stopped at its saved boundary.", flush=True)
-        js("window.rejectBlob = true; window.buffers.length = 0")
+        reset_probe()
+        js("document.documentElement.setAttribute('data-reject-blob','')")
         tap("只听要背的段落")
-        wait(lambda: js("return buffers.some(b => b.offset === .8 && b.duration === 1 && b.node.context.currentTime - b.began > .1)"))
+        wait(lambda: any(b["offset"] == .8 and b["duration"] == 1 and b["elapsed"] > .1 for b in probe()["decoded"]))
         wait(lambda: button("只听要背的段落"))
-        assert js("return buffers.at(-1).ended")
-        assert js("return touches.some(([trusted, label]) => trusted && label === '听本机配音')")
+        wait(lambda: probe()["decoded"][-1]["ended"])
+        result = probe()
+        assert result["rejections"] >= 1 and [True, "听本机配音"] in result["clicks"], result
         print("Web Audio played the saved interval after native blob playback was rejected.", flush=True)
     except Exception:
-        print(js("""return {title:document.title, card:document.querySelector('.rec-detail')?.innerText.slice(0,450),
-          taps:window.touches, files:window.localMedia?.map(a=>[a.paused,a.muted,a.currentTime,a.readyState,a.error?.code]),
-          buffers:window.buffers?.map(b=>[b.offset,b.duration,b.ended,b.node.context.state]),
-          sampleCount:window.samples?.length}"""), flush=True)
+        print(js("return document.querySelector('.rec-detail')?.innerText.slice(0,500)"), probe(), flush=True)
         raise
     finally:
         webdriver(prefix, "DELETE")
@@ -162,6 +139,10 @@ if __name__ == "__main__":
             tone = array.array("h", (int(3200 * math.sin(i * 2 * math.pi * 330 / 16000)) for i in range(12 * 16000)))
             output.writeframes(tone.tobytes())
         dist = Path("dist").resolve()
+        diagnostic = dist / "ios-test.html"
+        instrument = Path(__file__).with_name("ios_audio_probe.js").read_text(encoding="utf8")
+        shell = (dist / "index.html").read_text(encoding="utf8")
+        diagnostic.write_text(shell.replace("<head>", "<head><script>" + instrument + "</script>"), encoding="utf8")
         fixture = dist / "fixture.m4a"
         subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(wav), str(fixture)], check=True)
         handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(dist))
@@ -179,3 +160,4 @@ if __name__ == "__main__":
             finally:
                 driver.terminate()
                 fixture.unlink(missing_ok=True)
+                diagnostic.unlink(missing_ok=True)

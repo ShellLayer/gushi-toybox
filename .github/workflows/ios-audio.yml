@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/ios-audio.yml'
       - 'scripts/test_ios_audio.py'
+      - 'scripts/ios_audio_probe.js'
       - 'src/audio/**'
       - 'src/storage/**'
       - 'src/components/RecitationLibrary.tsx'

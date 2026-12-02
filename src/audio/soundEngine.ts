@@ -39,7 +39,17 @@ class SoundEngine {
 
   public recordingContext(): AudioContext | null {
     const ctx = this.ensureContext();
-    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') {
+      void ctx.resume().catch(() => {});
+      if (navigator.userActivation?.isActive) {
+        // On iOS the first source may need to start during the tap, before file decoding completes.
+        const silent = ctx.createBufferSource();
+        silent.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+        silent.connect(ctx.destination);
+        silent.onended = () => silent.disconnect();
+        silent.start();
+      }
+    }
     return ctx;
   }
 
