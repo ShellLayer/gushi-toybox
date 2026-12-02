@@ -40,7 +40,15 @@ def wait(check, seconds=22):
 def test_recording():
     caps = {"browserName": "Safari", "platformName": "iOS", "safari:useSimulator": True,
             "safari:deviceUDID": os.environ["IPHONE_UDID"]}
-    session = webdriver("/session", "POST", {"capabilities": {"alwaysMatch": caps}})
+    for attempt in range(3):
+        try:
+            session = webdriver("/session", "POST", {"capabilities": {"alwaysMatch": caps}})
+            break
+        except RuntimeError as ex:
+            if attempt == 2 or "session not created" not in str(ex):
+                raise
+            print("Waiting for the simulator's Safari automation service.", flush=True)
+            time.sleep(3)
     prefix = "/session/" + session["sessionId"]
 
     def js(script, *args):
@@ -76,6 +84,9 @@ def test_recording():
         js("""
           window.localMedia = [];
           window.buffers = [];
+          window.touches = [];
+          window.samples = [];
+          document.addEventListener('click', e => touches.push([e.isTrusted, e.target.closest('button')?.textContent]), true);
           const play = HTMLMediaElement.prototype.play;
           HTMLMediaElement.prototype.play = function() {
             if (this.src.startsWith('blob:')) {
@@ -86,7 +97,7 @@ def test_recording():
           };
           const start = AudioBufferSourceNode.prototype.start;
           AudioBufferSourceNode.prototype.start = function(when, offset, duration) {
-            if (this.buffer?.duration > 4.8 && this.buffer.duration < 5.3) {
+            if (this.buffer?.duration > 11.8 && this.buffer.duration < 12.3) {
               const record = {node:this, offset, duration, began:this.context.currentTime, ended:false};
               window.buffers.push(record);
               this.addEventListener('ended', () => record.ended = true, {once:true});
@@ -96,6 +107,9 @@ def test_recording():
           window.advanced = n => localMedia.some(a => !a.paused && !a.muted && a.currentTime > n)
             || buffers.some(b => !b.ended && b.node.context.state === 'running'
               && b.offset + b.node.context.currentTime - b.began > n);
+          setInterval(() => {
+            for (const a of new Set(localMedia)) if (!a.paused && !a.muted && !a.seeking && a.readyState >= 2) samples.push(a.currentTime);
+          }, 40);
         """)
         tap("听本机配音")
         wait(lambda: js("return advanced(.2)"))
@@ -116,8 +130,9 @@ def test_recording():
         """)
         tap("保存段落范围")
         wait(lambda: js("return document.querySelector('.rec-detail').innerText.includes('本机段落录音')"))
+        js("samples.length = 0; buffers.length = 0")
         tap("只听要背的段落")
-        wait(lambda: js("return advanced(.81)"))
+        wait(lambda: js("return samples.some(t => t >= .8 && t < 1.8) || buffers.some(b => b.offset === .8 && b.duration === 1)"))
         wait(lambda: button("只听要背的段落"))
         assert js("""return localMedia.some(a => a.paused && a.currentTime >= 1.68 && a.currentTime < 2.15)
             || buffers.some(b => b.ended && b.offset === .8 && b.duration === 1)""")
@@ -127,7 +142,14 @@ def test_recording():
         wait(lambda: js("return buffers.some(b => b.offset === .8 && b.duration === 1 && b.node.context.currentTime - b.began > .1)"))
         wait(lambda: button("只听要背的段落"))
         assert js("return buffers.at(-1).ended")
+        assert js("return touches.some(([trusted, label]) => trusted && label === '听本机配音')")
         print("Web Audio played the saved interval after native blob playback was rejected.", flush=True)
+    except Exception:
+        print(js("""return {title:document.title, card:document.querySelector('.rec-detail')?.innerText.slice(0,450),
+          taps:window.touches, files:window.localMedia?.map(a=>[a.paused,a.muted,a.currentTime,a.readyState,a.error?.code]),
+          buffers:window.buffers?.map(b=>[b.offset,b.duration,b.ended,b.node.context.state]),
+          sampleCount:window.samples?.length}"""), flush=True)
+        raise
     finally:
         webdriver(prefix, "DELETE")
 
@@ -137,7 +159,7 @@ if __name__ == "__main__":
         wav = Path(folder) / "tone.wav"
         with wave.open(str(wav), "wb") as output:
             output.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
-            tone = array.array("h", (int(3200 * math.sin(i * 2 * math.pi * 330 / 16000)) for i in range(80000)))
+            tone = array.array("h", (int(3200 * math.sin(i * 2 * math.pi * 330 / 16000)) for i in range(12 * 16000)))
             output.writeframes(tone.tobytes())
         dist = Path("dist").resolve()
         fixture = dist / "fixture.m4a"
