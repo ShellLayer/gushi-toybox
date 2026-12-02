@@ -1,3 +1,5 @@
+import { classroomMuted } from '../classroom';
+
 export interface MicSession {
   supported: boolean;
   recordable: boolean;
@@ -132,6 +134,7 @@ export async function startMicSession(
 }
 
 export async function playRecordedAudio(blob: Blob, cutePitchMode: boolean, signal: AbortSignal): Promise<void> {
+  if (classroomMuted) return;
   if (signal.aborted) return;
   if (!cutePitchMode) {
     await playWithHtmlAudio(blob, 1.0, signal);

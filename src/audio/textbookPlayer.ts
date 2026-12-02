@@ -1,4 +1,5 @@
 import type Hls from 'hls.js';
+import { classroomMuted } from '../classroom';
 import type { ReadingClip } from '../types';
 
 type FailureReason = 'offline' | 'startup-timeout' | 'interrupted' | 'network' | 'media' | 'blocked' | 'unsupported';
@@ -41,6 +42,7 @@ class TextbookPlayer {
 
   play(clip: ReadingClip, onTime?: (seconds: number) => void): Promise<ReadingResult> {
     this.stop();
+    if (classroomMuted) return Promise.resolve({ status: 'stopped' });
     const audio = this.audio ??= new Audio();
     const sameSource = this.source === clip.url && !audio.error && (audio.hasAttribute('src') || this.hls !== null);
     return new Promise((resolve) => {

@@ -4,6 +4,7 @@ import { TEXTBOOK_CLIPS } from '../data/poems';
 import type { ReadingClip } from '../types';
 import { getParentVoice } from '../storage/parentVoiceDb';
 import { soundEngine } from './soundEngine';
+import { classroomMuted } from '../classroom';
 import { textbookPlayer, type ReadingFailure, type ReadingResult } from './textbookPlayer';
 
 class VoiceManager {
@@ -89,6 +90,7 @@ class VoiceManager {
   }
 
   public async speak(key: VoiceKey): Promise<void> {
+    if (classroomMuted) return;
     this.playToken += 1;
     const myToken = this.playToken;
     this.cleanupCurrent(true);
