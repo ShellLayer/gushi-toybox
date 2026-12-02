@@ -248,10 +248,10 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
     {item.passage && <p className="rec-source-type">{item.passage.label} · {localPassage?.url || device?.range
       ? '本机段落录音' : item.passage.credit ?? (item.readingProvider ? `人教版同步范读 · ${item.readingProvider}` : passage.length ? '教材示范录音' : '请在下方录下这几段、导入配音，或从本机整课录音选段。')}
       {passage.length > 0 && <label className="rec-loop"><input type="checkbox" onChange={e => { repeatPassage.current = e.target.checked; }}/>循环这一段</label>}</p>}
-    {loading && <p className="rec-source-type" role="status">{loading === 'retry' ? '正在重新连接真人录音…' : '正在加载录音…'}</p>}
+    {loading && <p className="rec-source-type" role="status">{loading === 'retry' ? '正在重新连接录音…' : '正在加载录音…'}</p>}
     {backupNotice && <p className="rec-source-type" role="status">{backupNotice}</p>}
     {failure && <p className="rec-error" role="status">{readingFailureMessage(failure)}。{page ? '也可以打开原录音页。' : ''}</p>}
-    {clip.type === 'official' && failure && <button type="button" onClick={() => {
+    {(clip.type === 'official' || clip.type === 'supplement') && failure && <button type="button" onClick={() => {
       stop();
       setUseAuxiliary(true);
       void listen('full', [auxiliaryClip(item)]);
@@ -259,7 +259,7 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
     {useAuxiliary && <button type="button" onClick={() => {
       stop();
       setUseAuxiliary(false);
-    }}>返回真人录音</button>}
+    }}>返回示范录音</button>}
     {clip.type === 'practice' && <small className="rec-source-type">普通话合成辅助朗读</small>}
     {clip.type === 'guide' && <small className="rec-source-type">这段提示说明读哪一段。可对照教材原文跟家人读，或选用本机教材配音。</small>}
     {lines.length > 0 ? <div className="rec-lines" aria-label="诵读正文">
