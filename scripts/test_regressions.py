@@ -200,10 +200,14 @@ async def passage_audio(browser, base):
         await button(page, "录下第3、4自然段").click()
         await page.evaluate("allowMic()")
         await button(page, "停止并保存段落录音").wait_for()
-        await page.wait_for_timeout(350)
+        await page.wait_for_timeout(850)
         await button(page, "停止并保存段落录音").click()
         await button(page, "移除段落录音").wait_for()
         assert await page.evaluate("testStreams.length === 1 && testStreams[0].getTracks()[0].readyState === 'ended'")
+        await page.evaluate("testAudio.length = 0")
+        await button(page, "只听要背的段落").tap()
+        await page.wait_for_function("testAudio.some(a => a.currentSrc.startsWith('blob:') && !a.paused && !a.muted && a.currentTime > .08)")
+        await button(page, "只听要背的段落").wait_for()
 
 
 async def local_decoder_fallback(browser, base):

@@ -70,11 +70,16 @@ def main():
         subprocess.run(["xcodegen", "generate"], cwd=project, check=True)
         handler = functools.partial(TestPage, directory=str(dist))
         with http.server.ThreadingHTTPServer(("127.0.0.1", 4173), handler) as server:
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            subprocess.run(["xcodebuild", "-quiet", "-project", "SafariAudio.xcodeproj", "-scheme", "SafariAudio",
-                            "-destination", "platform=iOS Simulator,id=" + os.environ["IPHONE_UDID"],
-                            "-parallel-testing-enabled", "NO", "-derivedDataPath", str(temp / "build"), "test"],
-                           cwd=project, check=True)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                subprocess.run(["xcodebuild", "-quiet", "-project", "SafariAudio.xcodeproj", "-scheme", "SafariAudio",
+                                "-destination", "platform=iOS Simulator,id=" + os.environ["IPHONE_UDID"],
+                                "-parallel-testing-enabled", "NO", "-derivedDataPath", str(temp / "build"), "test"],
+                               cwd=project, check=True)
+            finally:
+                server.shutdown()
+                thread.join()
             assert TestPage.latest == "PASS", TestPage.latest
 
 
