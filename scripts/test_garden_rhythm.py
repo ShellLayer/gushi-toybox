@@ -121,7 +121,7 @@ async def album(browser, base, official):
         assert state["flowerCount"] == 6 and len(state["unlockedStickers"]) == 4
         assert next(p for p in state["placedStickers"] if p["instanceId"] == "my-carp")["x"] == 255
         await page.reload()
-        assert await page.get_by_role("button", name="画中的山中人家", exact=True).count() == 2
+        await expect(button(page, "画中的山中人家")).to_have_count(2)
         await page.evaluate("""() => { const s=JSON.parse(localStorage.gushi_toybox_v1);
           s.unlockedStickers=[];s.placedStickers=[];localStorage.gushi_toybox_v1=JSON.stringify(s); }""")
         await page.reload()
