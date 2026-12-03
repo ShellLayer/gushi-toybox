@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -21,14 +22,25 @@ VOICE_RATE = "-10%"
 VOICE_PITCH = "+4Hz"
 
 
-def read_manifest() -> dict[str, str]:
+CUE_PATH = ROOT_DIR / "src" / "data" / "voiceCues.json"
+
+
+def read_scripts():
     # Read the game's actual prompts, including choices derived from the question data.
     script = """
         import { createServer } from 'vite';
         const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
         try {
             const { VOICE_MANIFEST } = await server.ssrLoadModule('/src/data/voiceManifest.ts');
-            console.log(JSON.stringify(VOICE_MANIFEST));
+            const { POEM_LIST } = await server.ssrLoadModule('/src/data/poems.ts');
+            const verses = {};
+            for (const poem of POEM_LIST) {
+                verses[poem.fullVoiceKey] = poem.lines.flatMap(line => line.verses.map(v => v.text));
+                for (const line of poem.lines) {
+                    if (line.verses.length > 1) verses[line.voiceKey] = line.verses.map(v => v.text);
+                }
+            }
+            console.log(JSON.stringify([VOICE_MANIFEST, verses]));
         } finally { await server.close(); }
     """
     result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT_DIR,
@@ -43,8 +55,10 @@ async def synthesize_one(
     text: str,
     out_path: Path,
     refresh: bool,
+    verses: list[str],
+    cues: dict[str, list[float]],
 ) -> tuple[str, bool, str]:
-    if not refresh and out_path.exists() and out_path.stat().st_size > 1024:
+    if not refresh and (not verses or key in cues) and out_path.exists() and out_path.stat().st_size > 1024:
         return key, True, f"cached ({out_path.stat().st_size} bytes)"
 
     async with semaphore:
@@ -58,10 +72,36 @@ async def synthesize_one(
                     voice=VOICE_NAME,
                     rate=VOICE_RATE,
                     pitch=VOICE_PITCH,
+                    boundary="WordBoundary" if verses else "SentenceBoundary",
                 )
-                await communicate.save(str(tmp_path))
+                if verses:
+                    boundaries = []
+                    with tmp_path.open("wb") as audio:
+                        async for chunk in communicate.stream():
+                            if chunk["type"] == "audio":
+                                audio.write(chunk["data"])
+                            elif chunk["type"] == "WordBoundary":
+                                boundaries.append((chunk["text"], chunk["offset"] / 10_000_000))
+                    # Locate each verse in the words from this exact take, after any title and author.
+                    clean = lambda value: "".join(re.findall(r"[\u3400-\u9fff]", value))
+                    spoken = "".join(clean(word) for word, _ in boundaries)
+                    timestamps = [offset for word, offset in boundaries for _ in clean(word)]
+                    body = "".join(clean(verse) for verse in verses)
+                    if not spoken.endswith(body):
+                        raise ValueError(f"Word boundaries disagree with poem: {spoken}")
+                    cursor = len(spoken) - len(body)
+                    starts = []
+                    for verse in verses:
+                        starts.append(round(timestamps[cursor], 3))
+                        cursor += len(clean(verse))
+                    if any(b <= a for a, b in zip(starts, starts[1:])):
+                        raise ValueError(f"Indistinct verse boundaries: {starts}")
+                else:
+                    await communicate.save(str(tmp_path))
                 if tmp_path.exists() and tmp_path.stat().st_size > 1024:
                     tmp_path.replace(out_path)
+                    if verses:
+                        cues[key] = starts
                     return key, True, f"{out_path.stat().st_size} bytes"
                 last_err = "empty output"
             except Exception as exc:  # pragma: no cover - network dependent
@@ -88,7 +128,8 @@ async def main_async() -> int:
         return 1
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    entries = read_manifest()
+    entries, verse_scripts = read_scripts()
+    cues = json.loads(CUE_PATH.read_text(encoding="utf-8")) if CUE_PATH.exists() else {}
     refresh_keys = set(args.refresh)
     unknown_keys = refresh_keys.difference(entries)
     if unknown_keys:
@@ -97,11 +138,13 @@ async def main_async() -> int:
 
     semaphore = asyncio.Semaphore(2)
     tasks = [
-        synthesize_one(semaphore, edge_tts, key, text, OUTPUT_DIR / f"{key}.mp3", key in refresh_keys)
+        synthesize_one(semaphore, edge_tts, key, text, OUTPUT_DIR / f"{key}.mp3", key in refresh_keys,
+                       verse_scripts.get(key, []), cues)
         for key, text in entries.items()
     ]
 
     results = await asyncio.gather(*tasks)
+    CUE_PATH.write_text(json.dumps(cues, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     ok_count = sum(1 for _, ok, _ in results if ok)
     fail_items = [(k, msg) for k, ok, msg in results if not ok]
 

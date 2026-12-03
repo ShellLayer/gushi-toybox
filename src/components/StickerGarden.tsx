@@ -1,373 +1,213 @@
-import { artworkUrl } from '../utils/assetUrls';
-import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Home, LockKeyhole, Volume2 } from 'lucide-react';
-import { POEMS, STICKERS, STICKER_LIST } from '../data/poems';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { ChevronLeft, ChevronRight, Ear, Home, Play, RotateCcw, Square, Volume2 } from 'lucide-react';
+import { POEM_LIST, STICKERS } from '../data/poems';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
-import type { PlacedSticker, ProgressState, StickerId } from '../types';
+import type { PlacedSticker, PoemId, ProgressState, StickerId } from '../types';
+import { artworkUrl } from '../utils/assetUrls';
 import { clientToSvgPoint } from '../utils/svgPoint';
-import { ParticleCanvas, type ParticleCanvasHandle } from './ParticleCanvas';
 import { StickerArt } from './StickerArt';
+import { PoemVerses } from './PoemHeaderCard';
+import './StickerGarden.css';
 
 interface StickerGardenProps {
   progress: ProgressState;
+  initialPoem?: PoemId;
   onUpdatePlaced: (item: PlacedSticker, action: 'add' | 'move') => void;
+  onStartPoem: (id: PoemId) => void;
   onBackHome: () => void;
 }
 
-export const StickerGarden: React.FC<StickerGardenProps> = ({
-  progress,
-  onUpdatePlaced,
-  onBackHome,
-}) => {
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const particlesRef = useRef<ParticleCanvasHandle | null>(null);
-  const trayRef = useRef<HTMLDivElement | null>(null);
-  const [pageSize, setPageSize] = useState(6);
-  const [trayIndex, setTrayIndex] = useState(() => {
-    const lastUnlocked = progress.unlockedStickers.at(-1);
-    return Math.max(0, STICKER_LIST.findIndex((sticker) => sticker.id === lastUnlocked));
-  });
-  const firstSticker = Math.floor(trayIndex / pageSize) * pageSize;
-  const pageCount = Math.ceil(STICKER_LIST.length / pageSize);
-  const currentPage = Math.floor(firstSticker / pageSize) + 1;
+type Activity = 'idle' | 'full' | 'find' | 'found';
 
-  const [bouncingId, setBouncingId] = useState<string | null>(null);
-  const dragStateRef = useRef<{
-    pointerId: number;
-    instanceId: string;
-    startX: number;
-    startY: number;
-    origX: number;
-    origY: number;
-    moved: boolean;
-  } | null>(null);
+export function StickerGarden({ progress, initialPoem, onUpdatePlaced, onStartPoem, onBackHome }: StickerGardenProps) {
+  const albums = POEM_LIST.filter(poem => poem.rewardStickers.some(id => progress.unlockedStickers.includes(id)));
+  const lastOwned = progress.unlockedStickers.at(-1);
+  const [selected, setSelected] = useState<PoemId>(() => initialPoem
+    ?? [...progress.completedPoems].reverse().find(id => albums.some(poem => poem.id === id))
+    ?? (lastOwned && STICKERS[lastOwned]?.poemId) ?? 'yonge');
+  const poem = albums.find(item => item.id === selected) ?? albums[0];
+  const page = albums.findIndex(item => item.id === poem?.id);
+  const placed = progress.placedStickers.filter(item => STICKERS[item.stickerId]?.poemId === poem?.id);
+  const [activity, setActivity] = useState<Activity>('idle');
+  const activityRef = useRef<Activity>('idle');
+  const [clue, setClue] = useState<StickerId | null>(null);
+  const [feedback, setFeedback] = useState('');
+  const sequence = useRef(0);
+  const svg = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ pointerId: number; item: PlacedSticker; x: number; y: number; moved: boolean } | null>(null);
+  const [draft, setDraft] = useState<PlacedSticker | null>(null);
+  const hasAlbum = !!poem;
+
+  function mode(next: Activity) {
+    activityRef.current = next;
+    setActivity(next);
+  }
 
   useEffect(() => {
-    void voiceManager.speak('garden_welcome');
-    return () => {
-      voiceManager.stopSpeech();
-    };
-  }, []);
+    void voiceManager.speakGuidance(hasAlbum ? 'garden_welcome' : 'garden_empty');
+    return () => { sequence.current++; voiceManager.stopSpeech(); };
+  }, [hasAlbum]);
 
-  useEffect(() => {
-    const tray = trayRef.current;
-    if (!tray) return;
-    const measure = () => setPageSize(tray.clientWidth < 620 ? 4 : 6);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(tray);
-    return () => observer.disconnect();
-  }, []);
+  function stop() {
+    sequence.current++;
+    voiceManager.stopSpeech();
+    mode('idle');
+    setFeedback('');
+  }
 
-  const triggerStickerSing = (stickerId: StickerId, x: number, y: number, instanceId: string) => {
-    const def = STICKERS[stickerId];
+  function turnPage(direction: number) {
+    stop();
+    drag.current = null;
+    setDraft(null);
+    setClue(null);
+    setSelected(albums[page + direction].id);
+  }
+
+  async function playFull() {
+    if (!poem || activityRef.current === 'full') return;
+    const turn = ++sequence.current;
+    mode('full');
+    setFeedback('');
+    await voiceManager.speak(poem.fullVoiceKey);
+    if (turn === sequence.current) mode('idle');
+  }
+
+  async function ask(target: StickerId, again = false) {
+    const turn = ++sequence.current;
+    mode('find');
+    setClue(target);
+    setFeedback(again ? '再听听，找一找' : '听诗句，找画里的贴纸');
+    if (again) await voiceManager.speakGuidance('garden_retry');
+    if (turn !== sequence.current) return;
+    await voiceManager.speak(STICKERS[target].voiceKey);
+    if (turn === sequence.current) await voiceManager.speakGuidance(`garden_find_${target}`);
+  }
+
+  function startGame() {
+    if (!poem) return;
     soundEngine.unlockAudio();
-    soundEngine.playByType(def.soundType);
-    particlesRef.current?.spawnSparkles(x, y - 16, '#F5CE5B');
-    setBouncingId(instanceId);
-    window.setTimeout(() => setBouncingId(null), 450);
-    void voiceManager.speak(def.voiceKey);
-  };
+    const options = poem.rewardStickers.filter(id => progress.unlockedStickers.includes(id));
+    const other = options.filter(id => id !== clue);
+    const choices = other.length ? other : options;
+    void ask(choices[Math.floor(Math.random() * choices.length)]);
+  }
 
-  const handleStickerPointerDown = (e: React.PointerEvent, item: PlacedSticker) => {
-    e.stopPropagation();
-    if (dragStateRef.current) return;
+  async function choose(id: StickerId) {
+    if (!clue || activityRef.current !== 'find') return;
+    if (id !== clue) { await ask(clue, true); return; }
+    const turn = ++sequence.current;
+    mode('found');
+    setFeedback(`找到${STICKERS[id].name}了！`);
+    await voiceManager.speakGuidance('garden_found');
+    if (turn === sequence.current) await playFull();
+  }
+
+  function tapSticker(id: StickerId, fromTray = false) {
     soundEngine.unlockAudio();
-    svgRef.current?.setPointerCapture(e.pointerId);
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-    dragStateRef.current = {
-      pointerId: e.pointerId,
-      instanceId: item.instanceId,
-      startX: pt.x,
-      startY: pt.y,
-      origX: item.x,
-      origY: item.y,
-      moved: false,
-    };
-  };
-
-  const handleSvgPointerMove = (e: React.PointerEvent) => {
-    const drag = dragStateRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-    const dx = pt.x - drag.startX;
-    const dy = pt.y - drag.startY;
-    if (Math.hypot(dx, dy) > 10) {
-      drag.moved = true;
-    }
-    if (!drag.moved) return;
-
-    const clampedX = Math.max(85, Math.min(915, drag.origX + dx));
-    const clampedY = Math.max(120, Math.min(460, drag.origY + dy));
-    const item = progress.placedStickers.find(p => p.instanceId === drag.instanceId);
-    if (item) onUpdatePlaced({ ...item, x: clampedX, y: clampedY }, 'move');
-  };
-
-  const handleSvgPointerUp = (e: React.PointerEvent) => {
-    const drag = dragStateRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    dragStateRef.current = null;
-
-    if (!drag.moved) {
-      const target = progress.placedStickers.find((p) => p.instanceId === drag.instanceId);
-      if (target) {
-        triggerStickerSing(target.stickerId, target.x, target.y, target.instanceId);
+    if (activityRef.current === 'find') { void choose(id); return; }
+    if (activityRef.current === 'found') return;
+    if (fromTray) {
+      const copies = placed.filter(item => item.stickerId === id);
+      if (copies.length < 2) {
+        const def = STICKERS[id];
+        const x = copies.length ? (copies[0].x + 125 > 900 ? copies[0].x - 125 : copies[0].x + 125) : def.defaultX;
+        onUpdatePlaced({ instanceId: id + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), stickerId: id, x,
+          y: copies[0]?.y ?? def.defaultY, scale: 1 }, 'add');
       }
     }
-  };
+    void playFull();
+  }
 
-  const handleTrayClick = (stickerId: StickerId) => {
-    soundEngine.unlockAudio();
-    const isUnlocked = progress.unlockedStickers.includes(stickerId);
-    if (!isUnlocked) {
-      soundEngine.playSoftTap();
-      return;
+  function startDrag(event: PointerEvent<SVGGElement>, item: PlacedSticker) {
+    if (!event.isPrimary || drag.current) return;
+    const point = clientToSvgPoint(svg.current, event.clientX, event.clientY);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { pointerId: event.pointerId, item, ...point, moved: false };
+  }
+
+  function move(event: PointerEvent) {
+    const gesture = drag.current;
+    if (!gesture || gesture.pointerId !== event.pointerId || activityRef.current === 'find') return;
+    const point = clientToSvgPoint(svg.current, event.clientX, event.clientY);
+    const dx = point.x - gesture.x, dy = point.y - gesture.y;
+    if (Math.hypot(dx, dy) <= 10 && !gesture.moved) return;
+    gesture.moved = true;
+    setDraft({ ...gesture.item, x: Math.max(62, Math.min(938, gesture.item.x + dx)),
+      y: Math.max(62, Math.min(563, gesture.item.y + dy)) });
+  }
+
+  function endDrag(event: PointerEvent, cancelled = false) {
+    const gesture = drag.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    drag.current = null;
+    if (!cancelled) {
+      if (gesture.moved && draft) {
+        onUpdatePlaced(draft, 'move');
+        if (activityRef.current === 'idle') {
+          soundEngine.unlockAudio();
+          soundEngine.playByType(STICKERS[draft.stickerId].soundType);
+        }
+      }
+      else if (!gesture.moved) tapSticker(gesture.item.stickerId);
     }
-
-    const existingSame = progress.placedStickers.filter((p) => p.stickerId === stickerId);
-    if (existingSame.length >= 2) {
-      const first = existingSame[0];
-      triggerStickerSing(first.stickerId, first.x, first.y, first.instanceId);
-      return;
-    }
-
-    const def = STICKERS[stickerId];
-    const jitterX = def.defaultX + (Math.random() - 0.5) * 80;
-    const jitterY = Math.max(150, Math.min(430, def.defaultY + (Math.random() - 0.5) * 70));
-    const newItem: PlacedSticker = {
-      instanceId: `${stickerId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      stickerId,
-      x: jitterX,
-      y: jitterY,
-      scale: 1,
-    };
-    onUpdatePlaced(newItem, 'add');
-    triggerStickerSing(stickerId, jitterX, jitterY, newItem.instanceId);
-  };
+    setDraft(null);
+  }
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      <svg
-        ref={svgRef}
-        viewBox="0 0 1000 625"
-        className="stage-svg"
-        onPointerMove={handleSvgPointerMove}
-        onPointerUp={handleSvgPointerUp}
-        onLostPointerCapture={(event) => {
-          if (dragStateRef.current?.pointerId === event.pointerId) dragStateRef.current = null;
-        }}
-      >
-        <defs>
-          <linearGradient id="gardenSky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FFF8E2" />
-            <stop offset="100%" stopColor="#E4F3EA" />
-          </linearGradient>
-        </defs>
-
-        <rect width="1000" height="625" fill="url(#gardenSky)" />
-        <circle cx="850" cy="112" r="42" fill="#F5CE5B" opacity="0.7" />
-        {/* Rolling Green Meadow */}
-        <path d="M0 305 Q280 250 560 300 T1000 285 L1000 625 L0 625 Z" fill="#B6DFB8" />
-        <path d="M0 385 Q320 350 640 390 T1000 370 L1000 625 L0 625 Z" fill="#9FD0A6" />
-        {/* Little Garden Pond */}
-        <ellipse cx="470" cy="435" rx="225" ry="62" fill="#8CD2CB" opacity="0.88" />
-        <image
-          href={artworkUrl('jiangnan')}
-          width="1000"
-          height="625"
-          preserveAspectRatio="xMidYMid slice"
-          pointerEvents="none"
-        />
-
-        {/* Placed Stickers rendered inside SVG via foreignObject or scaled nested SVG */}
-        {progress.placedStickers.map((item) => {
-          const isBouncing = bouncingId === item.instanceId;
-          return (
-            <g
-              key={item.instanceId}
-              transform={`translate(${item.x}, ${item.y}) scale(${isBouncing ? 1.18 : 1})`}
-              style={{
-                cursor: 'grab',
-                transition: 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
-              }}
-              onPointerDown={(e) => handleStickerPointerDown(e, item)}
-            >
-              <circle cx="0" cy="0" r="58" fill="transparent" />
-              <g transform="translate(-54, -54)">
-                <StickerArt stickerId={item.stickerId} size={108} />
-              </g>
-            </g>
-          );
-        })}
-      </svg>
-
-      {/* Top Navigation */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 16,
-          left: 22,
-          right: 22,
-          zIndex: 30,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          pointerEvents: 'none',
-        }}
-      >
-        <button
-          type="button"
-          aria-label="返回选诗"
-          onClick={() => {
-            voiceManager.stopSpeech();
-            onBackHome();
-          }}
-          className="toy-btn"
-          style={{
-            pointerEvents: 'auto',
-            width: 60,
-            height: 60,
-            background: '#FFFDF7',
-            border: '3px solid #E5D4B3',
-            color: '#5E9A78',
-          }}
-        >
-          <Home size={28} />
-        </button>
-
-        <div
-          style={{
-            pointerEvents: 'auto',
-            background: 'rgba(255, 253, 247, 0.94)',
-            border: '2.5px solid #E5D4B3',
-            borderRadius: 999,
-            padding: '8px clamp(8px, 2vw, 24px)',
-            fontSize: 'clamp(12px, 2vw, 20px)',
-            fontWeight: 800,
-            color: '#4A3E35',
-          }}
-        >
-          古诗百宝园（点一点或拖一拖贴纸）
+    <section className="sticker-garden" aria-label="古诗百宝园">
+      <header className="garden-nav">
+        <button type="button" className="poem-tool" aria-label="返回选诗" onClick={onBackHome}><Home /></button>
+        <h1>古诗百宝园</h1>
+        <button type="button" className="poem-tool" aria-label="播报百宝园说明" onClick={() => {
+          soundEngine.unlockAudio(); stop(); void voiceManager.speakGuidance(poem ? 'garden_welcome' : 'garden_empty');
+        }}><Volume2 /></button>
+      </header>
+      {poem ? <div className="garden-spread">
+        <div className="garden-picture">
+          <svg ref={svg} viewBox="0 0 1000 625" className="garden-canvas" aria-label={poem.title + '的贴纸画'}
+            onPointerMove={move} onPointerUp={e => endDrag(e)} onPointerCancel={e => endDrag(e, true)}
+            onLostPointerCapture={e => endDrag(e, true)}>
+            <image href={artworkUrl(poem.id)} width="1000" height="625" preserveAspectRatio="xMidYMid slice" />
+            {placed.map(saved => {
+              const item = draft?.instanceId === saved.instanceId ? draft : saved;
+              return <g key={item.instanceId} transform={`translate(${item.x} ${item.y})`} role="button"
+                aria-label={'画中的' + STICKERS[item.stickerId].name} tabIndex={0} className="garden-sticker"
+                onPointerDown={e => startDrag(e, saved)} onClick={e => { if (e.detail === 0) tapSticker(item.stickerId); }}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapSticker(item.stickerId); } }}>
+                <circle r="61" fill="transparent" /><g transform="translate(-54 -54)"><StickerArt stickerId={item.stickerId} size={108} /></g>
+              </g>;
+            })}
+          </svg>
         </div>
-
-        <button
-          type="button"
-          aria-label="播报百宝园说明"
-          onClick={() => {
-            soundEngine.unlockAudio();
-            void voiceManager.speak('garden_welcome');
-          }}
-          className="toy-btn"
-          style={{
-            pointerEvents: 'auto',
-            width: 60,
-            height: 60,
-            background: '#F5CE5B',
-            border: '3px solid #E5B93B',
-            color: '#4A3E35',
-          }}
-        >
-          <Volume2 size={28} />
-        </button>
-      </div>
-
-      {/* Bottom Sticker Tray */}
-      <div
-        ref={trayRef}
-        role="region"
-        aria-label={`贴纸架，第${currentPage}页，共${pageCount}页`}
-        style={{
-          position: 'absolute',
-          bottom: 'clamp(5px, 1.8vw, 14px)',
-          left: 'clamp(5px, 2.5vw, 26px)',
-          right: 'clamp(5px, 2.5vw, 26px)',
-          zIndex: 30,
-          background: 'rgba(255, 249, 231, 0.96)',
-          border: '2px solid #D8C5A1',
-          borderRadius: 20,
-          padding: '5px clamp(4px, 1.5vw, 16px)',
-          display: 'grid',
-          gridTemplateColumns: 'auto minmax(0, 1fr) auto',
-          alignItems: 'center',
-          gap: 'clamp(2px, 1vw, 10px)',
-          boxShadow: '0 8px 24px rgba(74, 62, 53, 0.14)',
-        }}
-      >
-        <button
-          type="button"
-          className="toy-btn"
-          aria-label="上一页贴纸"
-          disabled={currentPage === 1}
-          onClick={() => setTrayIndex(firstSticker - pageSize)}
-          style={{ ...pageButtonStyle, opacity: currentPage === 1 ? 0.32 : 1 }}
-        >
-          <ChevronLeft size={22} />
-        </button>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${pageSize}, minmax(0, 1fr))` }}>
-          {STICKER_LIST.slice(firstSticker, firstSticker + pageSize).map((def) => {
-            const unlocked = progress.unlockedStickers.includes(def.id);
-            const poemTitle = POEMS[def.poemId].title;
-            return (
-              <button
-                key={def.id}
-                type="button"
-                aria-label={unlocked ? def.name : `${def.name}，玩《${poemTitle}》解锁`}
-                onClick={() => handleTrayClick(def.id)}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 1,
-                  minWidth: 0,
-                  padding: '2px 0',
-                }}
-              >
-                <StickerArt stickerId={def.id} size={pageSize === 4 ? 43 : 54} locked={!unlocked} />
-                <span
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 2,
-                    lineHeight: 1.25,
-                    fontSize: 'clamp(10px, 1.45vw, 13px)',
-                    fontWeight: 700,
-                    color: unlocked ? '#423E32' : '#71675B',
-                  }}
-                >
-                  {!unlocked && <LockKeyhole size={11} aria-hidden="true" />}
-                  {unlocked ? def.name : poemTitle}
-                </span>
-              </button>
-            );
-          })}
+        <div className="garden-page">
+          <nav className="garden-pages" aria-label="选择诗画">
+            <button type="button" aria-label="上一首诗画" disabled={page === 0} onClick={() => turnPage(-1)}><ChevronLeft /></button>
+            <div><h2>{poem.title}</h2><small>{poem.dynastyAuthor}</small></div>
+            <button type="button" aria-label="下一首诗画" disabled={page === albums.length - 1} onClick={() => turnPage(1)}><ChevronRight /></button>
+          </nav>
+          <PoemVerses poem={poem} />
+          <div className="garden-actions">
+            <button type="button" className="garden-play" onClick={() => { soundEngine.unlockAudio(); if (activity === 'full') stop(); else void playFull(); }}>
+              {activity === 'full' ? <Square /> : <Play />}{activity === 'full' ? '停止朗读' : '听全诗'}
+            </button>
+            <button type="button" onClick={activity === 'find' && clue ? () => { soundEngine.unlockAudio(); void ask(clue); } : startGame}>
+              {activity === 'find' ? <RotateCcw /> : <Ear />}{activity === 'find' ? '再听线索' : '听诗找画'}
+            </button>
+          </div>
+          <p className="garden-prompt" role="status">{feedback || '轻点听诗，拖动画中的贴纸'}</p>
+          <div className="garden-tray" role="group" aria-label="本诗贴纸">
+            {poem.rewardStickers.filter(id => progress.unlockedStickers.includes(id)).map(id =>
+              <button key={id} type="button" aria-label={STICKERS[id].name} onClick={() => tapSticker(id, true)}>
+                <StickerArt stickerId={id} size={58} /><span>{STICKERS[id].name}</span>
+              </button>)}
+          </div>
         </div>
-        <button
-          type="button"
-          className="toy-btn"
-          aria-label="下一页贴纸"
-          disabled={currentPage === pageCount}
-          onClick={() => setTrayIndex(firstSticker + pageSize)}
-          style={{ ...pageButtonStyle, opacity: currentPage === pageCount ? 0.32 : 1 }}
-        >
-          <ChevronRight size={22} />
-        </button>
-      </div>
-
-      <ParticleCanvas ref={particlesRef} />
-    </div>
+      </div> : <div className="garden-empty" style={{ backgroundImage: `url("${artworkUrl('yonge')}")` }}>
+        <div><StickerArt stickerId="goose" size={88} /><h2>去找第一张贴纸</h2>
+          <button type="button" className="garden-play" onClick={() => { soundEngine.unlockAudio(); onStartPoem('yonge'); }}><Play />玩《咏鹅》</button>
+        </div>
+      </div>}
+    </section>
   );
-};
-
-const pageButtonStyle: React.CSSProperties = {
-  width: 'clamp(32px, 5vw, 44px)',
-  height: 'clamp(38px, 5vw, 46px)',
-  padding: 0,
-  background: '#EFE3C9',
-  color: '#40594F',
-  border: '1px solid #D4C198',
-};
+}

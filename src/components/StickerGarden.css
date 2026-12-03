@@ -1,0 +1,43 @@
+.sticker-garden { height: 100%; display: flex; flex-direction: column; background: #faf4e7; color: #3d493e; }
+.garden-nav, .garden-pages, .garden-actions, .garden-tray { display: flex; align-items: center; justify-content: center; }
+.garden-nav { flex: 0 0 auto; justify-content: space-between; padding: 7px 16px; border-bottom: 1px solid #d8c8aa; }
+.garden-nav h1, .garden-pages h2, .garden-empty h2 { font-family: "Songti SC","STSong","SimSun",serif; margin: 0; }
+.garden-nav h1 { font-size: clamp(18px,2.6cqw,28px); letter-spacing: .16em; }
+.garden-spread { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1.7fr) minmax(225px,1fr); }
+.garden-picture { display: flex; align-items: center; margin: clamp(8px,2cqw,24px); border-block: 1px solid #d2bb91; background: #eee5d2; }
+.garden-canvas { display: block; width: 100%; aspect-ratio: 16/10; touch-action: none; }
+.garden-sticker { cursor: grab; }
+.garden-sticker:focus-visible > circle { stroke: #933d2f; stroke-width: 5; }
+.garden-page { min-height: 0; overflow-y: auto; display: flex; align-items: center; flex-direction: column; justify-content: safe center; padding: 10px clamp(8px,1.4cqw,20px); border-left: 1px solid #ddcfb4; text-align: center; }
+.garden-pages { gap: 5px; justify-content: space-between; width: 100%; }
+.garden-pages h2 { font-size: clamp(19px,2.6cqw,30px); }
+.garden-pages small { color: #6e634e; }
+.garden-pages button, .garden-actions button, .garden-empty button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #fbf4e5; color: #42584e; border: 1px solid #cbb996; border-radius: 9px; min-height: 44px; padding: 5px 10px; font: inherit; cursor: pointer; }
+.garden-pages button { width: 42px; flex-shrink: 0; }
+.garden-pages button:disabled { opacity: .25; cursor: default; }
+.garden-page .poem-verses { display: grid; align-content: center; justify-items: center; margin: 10px 0; gap: 0; }
+.garden-page .poem-verses span { display: block; font-size: clamp(15px,1.85cqw,23px); line-height: 1.45; }
+.garden-actions { gap: 6px; flex-wrap: wrap; }
+.garden-actions svg, .garden-empty button svg { width: 18px; height: 18px; }
+.garden-actions .garden-play, .garden-empty .garden-play { background: #365f53; color: #fff9ea; border-color: #365f53; }
+.garden-prompt { color: #6b5842; font-size: clamp(12px,1.4cqw,16px); margin: 8px 0 3px; }
+.garden-tray { gap: 12px; }
+.garden-tray button { border: 0; background: transparent; color: #423e32; font: inherit; font-size: clamp(12px,1.4cqw,16px); cursor: pointer; display: grid; justify-items: center; padding: 2px 5px; }
+.garden-empty { flex: 1; min-height: 0; background-position: center; background-size: cover; display: grid; place-items: center; }
+.garden-empty > div { text-align: center; padding: 18px 30px; background: #fff8e9ed; border: 1px solid #d6c6a9; border-radius: 8px; }
+.garden-empty h2 { margin: 0 0 10px; }
+@media (orientation: portrait) {
+  .stage-frame:has(.sticker-garden) { width: min(100%,780px); height: auto; max-height: 100%; aspect-ratio: auto; overflow-y: auto; container-type: inline-size; }
+  .sticker-garden { height: auto; }
+  .garden-spread { display: flex; flex-direction: column; }
+  .garden-picture { margin: 0; border: 0; }
+  .garden-page { overflow: visible; border: 0; padding: 10px 16px 16px; }
+  .garden-page .poem-verses { margin-block: 5px; }
+  .garden-empty { min-height: 60dvh; }
+}
+@media (max-height: 475px) and (orientation: landscape) {
+  .garden-nav { padding-block: 3px; }
+  .garden-page { justify-content: start; }
+  .garden-page .poem-verses { display: flex; flex-wrap: wrap; margin: 4px 0; }
+  .garden-tray button svg { width: 38px; height: 38px; }
+}

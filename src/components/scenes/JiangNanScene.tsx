@@ -1,3 +1,4 @@
+import { PaintedMotif } from '../StickerArt';
 import { artworkUrl } from '../../utils/assetUrls';
 import { useSceneNarration } from './useSceneNarration';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,17 +22,7 @@ const DIR_PAD_COORDS: Record<DirKey, { x: number; y: number; fishOffsetX: number
   north: { x: 500, y: 270, fishOffsetX: 0, fishOffsetY: -50 },
 };
 
-const PondCarp = () => (
-  <g>
-    <path d="M22 0 Q42 -16 44 -2 Q35 2 44 12 Q36 22 20 5 Z" fill="#F29398" />
-    <ellipse cx="-2" cy="0" rx="28" ry="18" fill="#D95E45" />
-    <path d="M-28 0 Q-16 -14 8 -14 Q16 -2 12 8 Q-8 14 -28 0 Z" fill="#F08A73" />
-    <path d="M-1 2 Q7 -4 13 0 M1 9 Q8 4 13 7" stroke="#FFC193" strokeWidth="2" strokeLinecap="round" fill="none" />
-    <circle cx="-16" cy="-4" r="4.5" fill="#FFFDF9" />
-    <circle cx="-17" cy="-4" r="2.3" fill="#3D342C" />
-    <circle cx="-30" cy="-14" r="4" fill="#FFFDF7" opacity="0.85" />
-  </g>
-);
+const PondCarp = () => <g transform="scale(-1 1)"><PaintedMotif id="red_carp" x={-48} y={-40} width={96} height={80} /></g>;
 
 function activateWithKey(event: React.KeyboardEvent): boolean {
   if (event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return false;
@@ -234,12 +225,7 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
           }}
         >
           <circle cx="0" cy="0" r="64" fill="transparent" />
-          <ellipse cx="0" cy="24" rx="68" ry="24" fill="#4E8B6A" />
-          <path d="M-36 14 Q-52 -18 -18 -34 Q-8 0 -6 14 Z" fill="#F8C6CA" />
-          <path d="M36 14 Q52 -18 18 -34 Q8 0 6 14 Z" fill="#F8C6CA" />
-          <path d="M-22 14 Q-30 -28 0 -46 Q30 -28 22 14 Z" fill="#F29398" />
-          <path d="M0 -52 Q-16 -18 -8 14 L8 14 Q16 -18 0 -52 Z" fill="#F6AEB4" />
-          <circle cx="0" cy="-6" r="7" fill="#F5CE5B" />
+          <PaintedMotif id="lotus_flower" x={-71} y={-79} width={142} />
         </g>
 
         {/* Step 0: 3 Curled Baby Lotus Leaves */}
@@ -270,25 +256,14 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
                   cy="0"
                   r="48"
                   fill="none"
-                  stroke="#F5CE5B"
+                  stroke="#ac732d"
                   strokeWidth="4"
                   className="anim-breathe"
                 />
               )}
-              {isOpen ? (
-                <g className="anim-pop">
-                  <ellipse cx="0" cy="0" rx="58" ry="30" fill="#5E9A78" />
-                  <path d="M0 0 L44 -14 L52 4 Z" fill="#82C9C2" />
-                  <path d="M0 0 L-32 -16 M0 0 L-36 10 M0 0 L0 22" stroke="#8CC4A3" strokeWidth="2.5" strokeLinecap="round" />
-                  <circle cx="-18" cy="-6" r="6.5" fill="#D4F5F2" />
-                  <circle cx="-20" cy="-8" r="2.2" fill="#FFFFFF" />
-                </g>
-              ) : (
-                <g className="anim-sway">
-                  <path d="M0 24 L0 -6" stroke="#4D8666" strokeWidth="6" strokeLinecap="round" />
-                  <path d="M-24 -6 Q0 -34 24 -6 Q12 18 -12 18 Z" fill="#77B892" stroke="#5E9A78" strokeWidth="3" />
-                </g>
-              )}
+              <g className={isOpen ? 'anim-pop' : 'anim-sway'}>
+                <PaintedMotif id={isOpen ? 'lotus_leaf' : 'rolled_leaf'} x={isOpen ? -61 : -35} y={-48} width={isOpen ? 122 : 70} height={92} />
+              </g>
             </g>
           );
         })}
@@ -306,7 +281,7 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
             }}
           >
             <ellipse rx="65" ry="50" fill="transparent" />
-            <ellipse rx="46" ry="30" fill="none" stroke="#FFE088" strokeWidth="3.5" className="anim-breathe" />
+            <ellipse rx="46" ry="30" fill="none" stroke="#ad772e" strokeWidth="3.5" className="anim-breathe" />
             <g key={fishSwimming ? 'swimming' : 'waiting'} pointerEvents="none">
               {fishSwimming ? (
                 <animateMotion path="M0 0 Q-36 -15 -74 2 T-152 4" dur="1.15s" fill="freeze" />
@@ -337,7 +312,7 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
                 if (activateWithKey(e)) handleDirPadClick(e, dir);
               }}
             >
-              <circle cx="0" cy="0" r="76" fill="transparent" />
+              <rect x="-90" y="-85" width="180" height="170" fill="transparent" />
               {isTarget && (
                 <ellipse
                   cx="0"
@@ -345,22 +320,14 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
                   rx="76"
                   ry="42"
                   fill="none"
-                  stroke="#F5CE5B"
+                  stroke="#ac732d"
                   strokeWidth="4.5"
                   className="anim-breathe"
                 />
               )}
               <g transform={isFound ? 'rotate(-8) translate(0, 8)' : undefined}>
                 <g className={isTarget ? 'anim-sway' : ''}>
-                  <ellipse cx="0" cy="6" rx="68" ry="36" fill="#4E8B6A" opacity="0.35" />
-                  <ellipse cx="0" cy="0" rx="66" ry="34" fill="#5E9A78" stroke="#85BF9D" strokeWidth="3" />
-                  <path d="M0 0 L52 -14 L60 4 Z" fill="#7EC4BD" />
-                  <path
-                    d="M0 0 L-36 -18 M0 0 L-42 8 M0 0 L-8 25 M0 0 L32 18"
-                    stroke="#8BC5A3"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
+                  <g transform="scale(1 .66)"><PaintedMotif id="lotus_leaf" x={-76} y={-76} width={152} /></g>
                 </g>
               </g>
 

@@ -1,7 +1,7 @@
 import { GRADES, GRADE_LABELS } from '../types';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Headphones, Pause, Play, Volume2, X } from 'lucide-react';
-import { POEMS, POEM_LIST } from '../data/poems';
+import { POEMS, POEM_LIST, verseAtTime } from '../data/poems';
 import { voiceManager } from '../audio/voiceManager';
 import { readingFailureMessage, type ReadingFailure } from '../audio/textbookPlayer';
 import type { PoemId } from '../types';
@@ -22,6 +22,7 @@ export function ReadingDialog({ initialPoem, onClose }: ReadingDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const poem = POEMS[poemId];
   const verses = poem.lines.flatMap((line) => line.verses);
+  const activeVerse = position === null ? -1 : verseAtTime(verses.map(verse => verse.start), position);
 
   useEffect(() => {
     const el = dialog.current;
@@ -99,7 +100,7 @@ export function ReadingDialog({ initialPoem, onClose }: ReadingDialogProps) {
           <div className="reading-verses" role="group" aria-label="点诗句听朗读">
             {verses.map((verse, index) => (
               <button type="button" key={verse.start} aria-label={`朗读“${verse.text}”`}
-                data-active={playing === index || (position !== null && position >= verse.start && position < verse.end)}
+                data-active={playing === index || (playing === 'full' && activeVerse === index)}
                 onClick={() => void play(index)}>
                 <Volume2 size={15} aria-hidden="true" />{verse.text}
               </button>

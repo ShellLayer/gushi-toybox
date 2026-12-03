@@ -1,5 +1,10 @@
 // Served only in the simulator's temporary copy of the page. Observe the page's media objects.
 (() => {
+  if (new URLSearchParams(location.search).get('view') === 'garden') {
+    localStorage.gushi_toybox_v1 = JSON.stringify({ unlockedStickers: ['shanxing_stamp'], completedPoems: ['shanxing'],
+      placedStickers: [{ instanceId: 'maple', stickerId: 'shanxing_stamp', x: 270, y: 230, scale: 1 }] });
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+  }
   const root = document.documentElement;
   const media = new Set();
   const buffers = [];

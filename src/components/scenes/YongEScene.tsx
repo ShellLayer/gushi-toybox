@@ -1,3 +1,4 @@
+import { PaintedMotif } from '../StickerArt';
 import { artworkUrl } from '../../utils/assetUrls';
 import { useSceneNarration } from './useSceneNarration';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -303,9 +304,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
           onPointerDown={(e) => handleCloudClick(e, 0, 215, 165)}
         >
           <circle cx="0" cy="0" r="52" fill="transparent" />
-          <ellipse cx="0" cy="6" rx="46" ry="20" fill="#FFFDF7" opacity="0.92" />
-          <circle cx="-18" cy="-4" r="20" fill="#FFFDF7" />
-          <circle cx="12" cy="-8" r="24" fill="#FFFDF7" />
+          <PaintedMotif id="rain_cloud" x={-50} y={-30} width={100} height={60} />
         </g>
         <g
           transform={`translate(730, 175) scale(${cloudBounce === 1 ? 1.12 : 1})`}
@@ -313,9 +312,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
           onPointerDown={(e) => handleCloudClick(e, 1, 730, 175)}
         >
           <circle cx="0" cy="0" r="52" fill="transparent" />
-          <ellipse cx="0" cy="6" rx="42" ry="18" fill="#FFFDF7" opacity="0.9" />
-          <circle cx="-14" cy="-4" r="18" fill="#FFFDF7" />
-          <circle cx="12" cy="-6" r="21" fill="#FFFDF7" />
+          <PaintedMotif id="rain_cloud" x={-50} y={-30} width={100} height={60} />
         </g>
 
         {/* Water Shimmer Ribbons */}
@@ -349,12 +346,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
           }}
         >
           <circle cx="0" cy="0" r="56" fill="transparent" />
-          <ellipse cx="0" cy="24" rx="52" ry="16" fill="#5E9A78" />
-          <path d="M-28 16 Q-40 -10 -14 -24 Q-6 2 -4 16 Z" fill="#F8C6CA" />
-          <path d="M28 16 Q40 -10 14 -24 Q6 2 4 16 Z" fill="#F8C6CA" />
-          <path d="M-18 16 Q-25 -22 0 -38 Q25 -22 18 16 Z" fill="#F29398" />
-          <path d="M0 -42 Q-14 -14 -7 16 L7 16 Q14 -14 0 -42 Z" fill="#F6B0B5" />
-          <circle cx="0" cy="-4" r="6" fill="#F5CE5B" />
+          <PaintedMotif id="lotus_flower" x={-58} y={-58} width={116} />
         </g>
 
         {/* Companion Left Goose (appears once reed 0 found) */}
@@ -362,20 +354,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
           <g transform={`translate(225, ${432 + floatBobY})`}>
             <g className="anim-pop">
               <ellipse cx="0" cy="22" rx="46" ry="11" fill="#FFFDF7" opacity="0.45" />
-              <g transform="scale(0.82)">
-                <ellipse cx="4" cy="10" rx="40" ry="25" fill="#FFFDF9" stroke="#DDD2BA" strokeWidth="3" />
-                <path
-                  d="M-22 4 Q-32 -34 -16 -46 Q-5 -54 2 -42 Q8 -32 -2 -14 Q-4 2 -4 8"
-                  fill="#FFFDF9"
-                  stroke="#DDD2BA"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
-                <circle cx="-11" cy="-41" r="13" fill="#FFFDF9" />
-                <path d="M-22 -41 Q-35 -39 -33 -33 Q-30 -28 -20 -32 Z" fill="#F08B49" />
-                <circle cx="-15" cy="-44" r="2.8" fill="#3B342E" />
-                <circle cx="-7" cy="-37" r="4" fill="#F29398" opacity="0.65" />
-              </g>
+              <PaintedMotif id="goose" x={-61} y={-68} width={122} height={104} />
             </g>
           </g>
         )}
@@ -385,18 +364,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
           <g transform={`translate(735, ${435 - floatBobY}) scale(-0.78, 0.78)`}>
             <g className="anim-pop">
               <ellipse cx="0" cy="22" rx="46" ry="11" fill="#FFFDF7" opacity="0.45" />
-              <ellipse cx="4" cy="10" rx="40" ry="25" fill="#FFFDF9" stroke="#DDD2BA" strokeWidth="3" />
-              <path
-                d="M-22 4 Q-32 -34 -16 -46 Q-5 -54 2 -42 Q8 -32 -2 -14 Q-4 2 -4 8"
-                fill="#FFFDF9"
-                stroke="#DDD2BA"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-              <circle cx="-11" cy="-41" r="13" fill="#FFFDF9" />
-              <path d="M-22 -41 Q-35 -39 -33 -33 Q-30 -28 -20 -32 Z" fill="#F08B49" />
-              <circle cx="-15" cy="-44" r="2.8" fill="#3B342E" />
-              <circle cx="-7" cy="-37" r="4" fill="#F29398" opacity="0.65" />
+              <PaintedMotif id="goose" x={-72} y={-79} width={144} height={126} />
             </g>
           </g>
         )}
@@ -410,7 +378,10 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
             {/* Water shadow ring */}
             <ellipse cx="0" cy="40" rx="68" ry="16" fill="#FFFDF7" opacity="0.42" />
 
-            {/* Red Webbed Feet under translucent water */}
+            <g pointerEvents="none" transform={`scale(-1 1) rotate(${singing ? -6 : paddleCount % 2 ? 3 : 0})`}>
+              <PaintedMotif id="goose" x={-88} y={-104} width={176} height={185} />
+            </g>
+
             <g
               className="clickable-target"
               style={{ pointerEvents: currentStep === 3 ? 'auto' : 'none' }}
@@ -433,17 +404,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
                   className="anim-breathe"
                 />
               )}
-              <g transform={`translate(-16, 46) rotate(${paddleCount % 2 === 1 ? -18 : 8})`}>
-                <path d="M0 0 L-12 22 L0 26 L12 22 Z" fill="#E56B55" stroke="#C94E3A" strokeWidth="2" />
-              </g>
-              <g transform={`translate(14, 46) rotate(${paddleCount % 2 === 1 ? 16 : -6})`}>
-                <path d="M0 0 L-12 22 L0 26 L12 22 Z" fill="#E56B55" stroke="#C94E3A" strokeWidth="2" />
-              </g>
             </g>
-
-            {/* Body */}
-            <ellipse cx="8" cy="18" rx="58" ry="36" fill="#FFFDF9" stroke="#D9CEB8" strokeWidth="3.5" />
-            <path d="M-10 14 Q28 4 50 20 Q28 36 -8 28 Z" fill="#F6EEDC" />
 
             {/* Arched Neck & Singing Head */}
             <g
@@ -461,40 +422,12 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
                   rx="42"
                   ry="54"
                   fill="none"
-                  stroke="#F5CE5B"
+                  stroke="#a87633"
                   strokeWidth="4"
                   strokeDasharray="10 8"
                   className="anim-breathe"
                 />
               )}
-              <g
-                transform={
-                  singing || currentStep >= 2
-                    ? 'translate(-2, -10) rotate(-6)'
-                    : 'translate(0, 0)'
-                }
-                style={{ transition: 'transform 0.35s ease' }}
-              >
-                <path
-                  d="M-30 8 Q-44 -48 -24 -68 Q-10 -80 2 -64 Q10 -48 -4 -22 Q-8 0 -8 10"
-                  fill="#FFFDF9"
-                  stroke="#D9CEB8"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                />
-                <circle cx="-18" cy="-64" r="19" fill="#FFFDF9" />
-                {/* Beak: open when singing */}
-                {singing || currentStep >= 2 ? (
-                  <>
-                    <path d="M-34 -68 L-52 -78 L-34 -60 Z" fill="#F08B49" />
-                    <path d="M-34 -60 L-50 -52 L-31 -55 Z" fill="#E67733" />
-                  </>
-                ) : (
-                  <path d="M-35 -64 Q-54 -62 -51 -53 Q-47 -46 -32 -52 Z" fill="#F08B49" />
-                )}
-                <circle cx="-23" cy="-68" r="3.6" fill="#3D342C" />
-                <circle cx="-13" cy="-58" r="5.5" fill="#F29398" opacity="0.7" />
-              </g>
             </g>
           </g>
         )}
@@ -521,7 +454,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
                   cy="-15"
                   r="48"
                   fill="none"
-                  stroke="#F5CE5B"
+                  stroke="#a87633"
                   strokeWidth="3.5"
                   className="anim-breathe"
                 />
@@ -530,11 +463,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
                 transform={opened ? 'translate(-44, 18) scale(0.76)' : 'translate(0, 0)'}
                 style={{ transition: 'transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)' }}
               >
-                <path d="M-14 32 Q-26 -14 -34 -44" stroke="#5E9A78" strokeWidth="8" strokeLinecap="round" fill="none" />
-                <path d="M0 34 Q-4 -20 4 -54" stroke="#4D8666" strokeWidth="9" strokeLinecap="round" fill="none" />
-                <path d="M16 32 Q26 -12 34 -42" stroke="#6FB08B" strokeWidth="8" strokeLinecap="round" fill="none" />
-                <ellipse cx="4" cy="-54" rx="5.5" ry="12" fill="#A67A53" />
-                <ellipse cx="-34" cy="-44" rx="4.5" ry="10" fill="#B58963" />
+                <PaintedMotif id="reed" x={-64} y={-88} width={128} height={136} />
               </g>
             </g>
           );

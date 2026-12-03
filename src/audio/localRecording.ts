@@ -14,7 +14,7 @@ export function decodeRecording(ctx: AudioContext, blob: Blob) {
 }
 
 export function playDecodedRecording(ctx: AudioContext, blob: Blob, clip: Pick<ReadingClip, 'start' | 'end'>, signal: AbortSignal,
-  onTime?: (seconds: number) => void, rate = 1): Promise<ReadingResult> {
+  onTime?: (seconds: number, duration: number) => void, rate = 1): Promise<ReadingResult> {
   return new Promise(resolve => {
     let node: AudioBufferSourceNode | undefined;
     let ticker = 0;
@@ -53,12 +53,12 @@ export function playDecodedRecording(ctx: AudioContext, blob: Blob, clip: Pick<R
       const began = ctx.currentTime;
       node.onended = () => finish({ status: 'ended' });
       node.start(0, clip.start, end - clip.start);
-      onTime?.(clip.start);
+      onTime?.(clip.start, buffer.duration);
       ticker = window.setInterval(() => {
         const next = Math.min(end, clip.start + (ctx.currentTime - began) * rate);
         if (next <= position) return;
         position = next;
-        onTime?.(position);
+        onTime?.(position, buffer.duration);
         clearTimeout(watchdog);
         watchdog = window.setTimeout(fail, 8000);
       }, 100);

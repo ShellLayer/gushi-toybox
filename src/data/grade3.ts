@@ -66,7 +66,7 @@ export const grade3Poems = {
       createPoemLine(grade3Voices, 'shanxing_3', 'shanxing_hint_3', 18.72, 22.52),
       createPoemLine(grade3Voices, 'shanxing_4', 'shanxing_hint_4', 22.65, 27.68),
     ],
-    rewardStickers: ['shanxing_stamp'],
+    rewardStickers: ['shanxing_stamp', 'shanxing_companion'],
     themeColor: '#A14D38', accentColor: '#C88844', bgGradient: ['#FAEFDC', '#EDD8BE'],
   },
   wangtianmenshan: {
@@ -83,7 +83,7 @@ export const grade3Poems = {
       createPoemLine(grade3Voices, 'wangtianmenshan_3', 'wangtianmenshan_hint_3', 21.48, 25.83),
       createPoemLine(grade3Voices, 'wangtianmenshan_4', 'wangtianmenshan_hint_4', 25.97, 31.78),
     ],
-    rewardStickers: ['wangtianmenshan_stamp'],
+    rewardStickers: ['wangtianmenshan_stamp', 'wangtianmenshan_companion'],
     themeColor: '#3D7977', accentColor: '#BB7545', bgGradient: ['#E5F0EA', '#C7DAD9'],
   },
   jueju: {
@@ -100,7 +100,7 @@ export const grade3Poems = {
       createPoemLine(grade3Voices, 'jueju_3', 'jueju_hint_3', 20.35, 23.36),
       createPoemLine(grade3Voices, 'jueju_4', 'jueju_hint_4', 23.63, 27.49),
     ],
-    rewardStickers: ['jueju_stamp'],
+    rewardStickers: ['jueju_stamp', 'jueju_companion'],
     themeColor: '#6D8C64', accentColor: '#BC805D', bgGradient: ['#F4EFD8', '#D6E5D4'],
   },
   huichong: {
@@ -117,7 +117,7 @@ export const grade3Poems = {
       createPoemLine(grade3Voices, 'huichong_3', 'huichong_hint_3', 26.37, 30.52),
       createPoemLine(grade3Voices, 'huichong_4', 'huichong_hint_4', 30.76, 36.26),
     ],
-    rewardStickers: ['huichong_stamp'],
+    rewardStickers: ['huichong_stamp', 'huichong_companion'],
     themeColor: '#558374', accentColor: '#C5848C', bgGradient: ['#EFF2DD', '#D4E6D9'],
   },
 } satisfies Record<'shanxing' | 'wangtianmenshan' | 'jueju' | 'huichong', PoemConfig>;

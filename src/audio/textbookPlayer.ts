@@ -45,7 +45,7 @@ class TextbookPlayer {
     this.finish?.();
   }
 
-  play(clip: ReadingClip, onTime?: (seconds: number) => void): Promise<ReadingResult> {
+  play(clip: ReadingClip, onTime?: (seconds: number, duration: number) => void): Promise<ReadingResult> {
     this.stop();
     if (classroomMuted) return Promise.resolve({ status: 'stopped' });
     const file = clip.localFile;
@@ -61,7 +61,7 @@ class TextbookPlayer {
     }).finally(() => { if (this.localAttempt === attempt) this.localAttempt = null; });
   }
 
-  private playMedia(clip: ReadingClip, onTime?: (seconds: number) => void): Promise<ReadingResult> {
+  private playMedia(clip: ReadingClip, onTime?: (seconds: number, duration: number) => void): Promise<ReadingResult> {
     const audio = this.audio ??= new Audio();
     const sameSource = this.source === clip.url && !audio.error && (audio.hasAttribute('src') || this.hls !== null);
     return new Promise((resolve) => {
@@ -105,7 +105,7 @@ class TextbookPlayer {
         }
         if (audio.paused || audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
         audio.muted = false;
-        onTime?.(now);
+        onTime?.(now, audio.duration);
         if (now !== lastTime) {
           lastTime = now;
           keepAlive();

@@ -24,7 +24,7 @@ async def main():
     output.mkdir(parents=True, exist_ok=True)
     slots = asyncio.Semaphore(3)
     results = await asyncio.gather(*(synthesize_one(slots, edge_tts, entry["file"], entry["text"],
-                                                  output / entry["file"], False) for entry in entries))
+                                                  output / entry["file"], False, [], {}) for entry in entries))
     for name, ok, details in results:
         print(name, "OK" if ok else "FAILED", details)
     return int(any(not ok for _, ok, _ in results))

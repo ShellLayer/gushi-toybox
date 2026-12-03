@@ -12,7 +12,8 @@
   let point;
   const report = message => fetch('/qa-result', {method:'POST', body:JSON.stringify({message, point, probe:probe(), ua:navigator.userAgent})});
   const quiz = new URLSearchParams(location.search).get('poem') === 'shanxing';
-  let step = quiz ? 10 : 0;
+  const garden = new URLSearchParams(location.search).get('view') === 'garden';
+  let step = garden ? 20 : quiz ? 10 : 0;
   async function wait(check, description) {
     const deadline = Date.now() + 55000;
     while (Date.now() < deadline) {
@@ -41,6 +42,32 @@
   }
   try {
     if (!/iPhone.*Safari\//.test(navigator.userAgent)) throw Error('Expected Mobile Safari');
+    if (garden) {
+      let starts = 0, player;
+      const seen = [];
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function() {
+        if (this.src.endsWith('/shanxing_full.mp3')) { starts++; player = this; }
+        return play.call(this);
+      };
+      const sample = setInterval(() => {
+        if (!player || player.paused || player.muted || player.seeking || player.readyState < 2) return;
+        const verse = document.querySelector('.garden-page .poem-verses [aria-current]')?.textContent;
+        if (verse && verse !== seen.at(-1)) seen.push(verse);
+      }, 40);
+      try {
+        await tap('听全诗');
+        await wait(() => seen.length > 0, 'No audible first verse in album');
+        await tap('霜叶画印');
+        await wait(() => seen.length === 4 && button('听全诗'), 'Album verse order: ' + seen);
+        if (starts !== 1 || seen.join('') !== '远上寒山石径斜，白云生处有人家。停车坐爱枫林晚，霜叶红于二月花。') {
+          throw Error('Interrupted album reading: ' + starts + ' / ' + seen);
+        }
+        await report('Safari heard one continuous take with four highlighted verses across two taps');
+        await report('PASS');
+      } finally { clearInterval(sample); HTMLMediaElement.prototype.play = play; }
+      return;
+    }
     if (quiz) {
       await testSpokenQuiz({tap, wait, button, report});
       await report('PASS');

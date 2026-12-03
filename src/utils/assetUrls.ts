@@ -1,7 +1,7 @@
 import type { VoiceKey } from '../data/voiceManifest';
 import type { PoemId } from '../types';
 
-export function artworkUrl(id: PoemId | 'home'): string {
+export function artworkUrl(id: PoemId | 'home' | 'chunxiao-window'): string {
   return `${import.meta.env.BASE_URL}art/${id}.webp`;
 }
 

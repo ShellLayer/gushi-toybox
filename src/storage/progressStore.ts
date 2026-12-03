@@ -24,10 +24,23 @@ export function loadProgress(): ProgressState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_PROGRESS);
     const parsed = JSON.parse(raw) as Partial<ProgressState>;
+    const unlockedStickers = Array.isArray(parsed.unlockedStickers) ? parsed.unlockedStickers : [];
+    const placedStickers = Array.isArray(parsed.placedStickers) ? parsed.placedStickers : [];
+    // Old albums awarded only their first seal. Ownership survives replay, but a deliberate reset must stay empty.
+    for (const owned of unlockedStickers.slice()) {
+      if (!STICKERS[owned] || !owned.endsWith('_stamp')) continue;
+      const partner = POEMS[STICKERS[owned].poemId].rewardStickers[1];
+      if (unlockedStickers.includes(partner)) continue;
+      unlockedStickers.push(partner);
+      if (!placedStickers.some(item => item.stickerId === partner)) {
+        const { defaultX: x, defaultY: y } = STICKERS[partner];
+        placedStickers.push({ stickerId: partner, instanceId: partner + '_legacy', x, y, scale: 1 });
+      }
+    }
     return {
       completedPoems: Array.isArray(parsed.completedPoems) ? parsed.completedPoems : [],
-      unlockedStickers: Array.isArray(parsed.unlockedStickers) ? parsed.unlockedStickers : [],
-      placedStickers: Array.isArray(parsed.placedStickers) ? parsed.placedStickers : [],
+      unlockedStickers,
+      placedStickers,
       flowerCount: typeof parsed.flowerCount === 'number' ? parsed.flowerCount : 0,
       practisedReadings: Array.isArray(parsed.practisedReadings)
         ? parsed.practisedReadings.filter((id): id is string => typeof id === 'string') : [],

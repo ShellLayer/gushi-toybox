@@ -1,6 +1,7 @@
-import type { PoemConfig, PoemId, PoemLine, ReadingClip, StickerDef, StickerId, UpperPoemId } from '../types';
+import type { PoemConfig, PoemId, PoemLine, ReadingClip, TimedVerse } from '../types';
 import { VOICE_MANIFEST, type VoiceKey } from './voiceManifest';
 
+export { STICKERS, STICKER_LIST } from './stickers';
 import { grade3Poems } from './grade3';
 import { grade4Poems } from './grade4';
 
@@ -19,109 +20,6 @@ function line(voiceKey: VoiceKey, hintKey: VoiceKey, ...ranges: [[number, number
   const verses = ranges.map(([start, end], index) => ({ text: phrases[index], start, end }));
   return { text, voiceKey, hintKey, verses };
 }
-
-function stamp(poemId: UpperPoemId, name: string, voiceKey: VoiceKey, x: number, y: number): StickerDef {
-  return { id: `${poemId}_stamp`, poemId, name, voiceKey, artwork: poemId, soundType: 'pentatonic', defaultX: x, defaultY: y };
-}
-
-export const STICKERS: Record<StickerId, StickerDef> = {
-  goose: {
-    id: 'goose',
-    name: '大白鹅',
-    poemId: 'yonge',
-    voiceKey: 'yonge_1',
-    soundType: 'goose',
-    defaultX: 250,
-    defaultY: 420,
-  },
-  lotus_flower: {
-    id: 'lotus_flower',
-    name: '粉荷花',
-    poemId: 'yonge',
-    voiceKey: 'yonge_4',
-    soundType: 'water',
-    defaultX: 430,
-    defaultY: 465,
-  },
-  red_carp: {
-    id: 'red_carp',
-    name: '小红鲤',
-    poemId: 'jiangnan',
-    voiceKey: 'jiangnan_2',
-    soundType: 'water',
-    defaultX: 600,
-    defaultY: 445,
-  },
-  lotus_leaf: {
-    id: 'lotus_leaf',
-    name: '碧荷叶',
-    poemId: 'jiangnan',
-    voiceKey: 'jiangnan_1',
-    soundType: 'pentatonic',
-    defaultX: 760,
-    defaultY: 425,
-  },
-  oriole: {
-    id: 'oriole',
-    name: '小黄鹂',
-    poemId: 'chunxiao',
-    voiceKey: 'chunxiao_2',
-    soundType: 'bird',
-    defaultX: 340,
-    defaultY: 235,
-  },
-  peach_blossom: {
-    id: 'peach_blossom',
-    name: '桃花枝',
-    poemId: 'chunxiao',
-    voiceKey: 'chunxiao_4',
-    soundType: 'wind',
-    defaultX: 685,
-    defaultY: 225,
-  },
-  moonlight: {
-    id: 'moonlight', name: '一轮明月', poemId: 'jingyesi', voiceKey: 'jingyesi_3',
-    soundType: 'pentatonic', defaultX: 190, defaultY: 180,
-  },
-  hometown_window: {
-    id: 'hometown_window', name: '故乡的窗', poemId: 'jingyesi', voiceKey: 'jingyesi_4',
-    soundType: 'wind', defaultX: 820, defaultY: 185,
-  },
-  dragonfly: {
-    id: 'dragonfly', name: '小蜻蜓', poemId: 'xiaochi', voiceKey: 'xiaochi_4',
-    soundType: 'pentatonic', defaultX: 435, defaultY: 235,
-  },
-  lotus_bud: {
-    id: 'lotus_bud', name: '嫩荷尖', poemId: 'xiaochi', voiceKey: 'xiaochi_3',
-    soundType: 'water', defaultX: 840, defaultY: 395,
-  },
-  sunset: {
-    id: 'sunset', name: '落日', poemId: 'dengquelou', voiceKey: 'dengquelou_1',
-    soundType: 'pentatonic', defaultX: 630, defaultY: 165,
-  },
-  stork_tower: {
-    id: 'stork_tower', name: '鹳雀楼', poemId: 'dengquelou', voiceKey: 'dengquelou_4',
-    soundType: 'wind', defaultX: 150, defaultY: 320,
-  },
-  willow_tree: {
-    id: 'willow_tree', name: '碧玉柳', poemId: 'yongliu', voiceKey: 'yongliu_1',
-    soundType: 'wind', defaultX: 720, defaultY: 320,
-  },
-  spring_scissors: {
-    id: 'spring_scissors', name: '春风剪刀', poemId: 'yongliu', voiceKey: 'yongliu_4',
-    soundType: 'pentatonic', defaultX: 450, defaultY: 335,
-  },
-  shanxing_stamp: stamp('shanxing', '霜叶画印', 'shanxing_4', 270, 230),
-  wangtianmenshan_stamp: stamp('wangtianmenshan', '孤帆画印', 'wangtianmenshan_4', 600, 380),
-  jueju_stamp: stamp('jueju', '春燕画印', 'jueju_3', 450, 220),
-  huichong_stamp: stamp('huichong', '春江画印', 'huichong_2', 700, 390),
-  mujiangyin_stamp: stamp('mujiangyin', '江月画印', 'mujiangyin_4', 620, 200),
-  tixilinbi_stamp: stamp('tixilinbi', '庐山画印', 'tixilinbi_1', 360, 250),
-  sishitianyuan_stamp: stamp('sishitianyuan', '田园画印', 'sishitianyuan_2', 490, 320),
-  suxinshi_stamp: stamp('suxinshi', '黄蝶画印', 'suxinshi_3', 780, 245),
-};
-
-export const STICKER_LIST: StickerDef[] = Object.values(STICKERS);
 
 export const POEMS: Record<PoemId, PoemConfig> = {
   yonge: {
@@ -287,12 +185,29 @@ export const VOICE_ENTRIES = POEM_LIST.flatMap((poem) =>
   key, text: VOICE_MANIFEST[key], group: '鼓励夸奖',
 })));
 
-export const TEXTBOOK_CLIPS = new Map<VoiceKey, ReadingClip>();
+interface PoemReading extends ReadingClip {
+  poemId: PoemId;
+  firstVerse: number;
+  verses: TimedVerse[];
+}
+
+export function verseAtTime(starts: readonly number[], seconds: number): number {
+  // Keep the preceding verse visible through the reader's breath.
+  for (let i = starts.length - 1; i >= 0; i--) if (seconds >= starts[i]) return i;
+  return -1;
+}
+
+export const TEXTBOOK_CLIPS = new Map<VoiceKey, PoemReading>();
 for (const poem of POEM_LIST) {
-  const url = poem.readingAudio;
+  const add = (key: VoiceKey, verses: TimedVerse[], firstVerse: number) =>
+    TEXTBOOK_CLIPS.set(key, {
+      url: poem.readingAudio, start: verses[0].start, end: verses[verses.length - 1].end,
+      poemId: poem.id, verses, firstVerse,
+    });
+  let firstVerse = 0;
   for (const { voiceKey, verses } of poem.lines) {
-    TEXTBOOK_CLIPS.set(voiceKey, { url, start: verses[0].start, end: verses[verses.length - 1].end });
+    add(voiceKey, verses, firstVerse);
+    firstVerse += verses.length;
   }
-  const verses = poem.lines.flatMap((item) => item.verses);
-  TEXTBOOK_CLIPS.set(poem.fullVoiceKey, { url, start: verses[0].start, end: verses[verses.length - 1].end });
+  add(poem.fullVoiceKey, poem.lines.flatMap(line => line.verses), 0);
 }

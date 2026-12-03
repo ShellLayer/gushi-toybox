@@ -76,6 +76,15 @@ final class SafariAudioTests: XCTestCase {
         _ = try waitFor("PASS", step: 2)
     }
 
+    @MainActor func testGardenRhythm() throws {
+        continueAfterFailure = false
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:4173/ios-test.html?view=garden")))
+        try tap("听全诗", number: 21, in: safari)
+        try tap("霜叶画印", number: 22, in: safari)
+        _ = try waitFor("PASS", step: 23)
+    }
+
     @MainActor func testSpokenQuiz() throws {
         continueAfterFailure = false
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")

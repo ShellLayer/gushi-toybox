@@ -1,26 +1,37 @@
 import { Home, Volume2 } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { voiceManager } from '../audio/voiceManager';
 import type { PoemConfig } from '../types';
 
 interface PoemHeaderCardProps {
   poem: PoemConfig;
-  activeLineIndex: number;
+  step: number;
   onBackHome: () => void;
   onReplayAudio: () => void;
 }
 
-export function PoemHeaderCard({ poem, activeLineIndex, onBackHome, onReplayAudio }: PoemHeaderCardProps) {
+export function PoemVerses({ poem, waitingVerse = -1 }: { poem: PoemConfig; waitingVerse?: number }) {
+  const reading = useSyncExternalStore(voiceManager.subscribeVerse, voiceManager.getVerse);
+  const active = reading?.poemId === poem.id ? reading.index : waitingVerse;
+  return (
+    <div className="poem-verses">
+      {poem.lines.flatMap(line => line.verses).map((verse, index) => (
+        <span key={verse.start} data-active={index === active} data-done={index < active}
+          aria-current={index === active ? 'true' : undefined}>{verse.text}</span>
+      ))}
+    </div>
+  );
+}
+
+export function PoemHeaderCard({ poem, step, onBackHome, onReplayAudio }: PoemHeaderCardProps) {
+  const waitingVerse = step < poem.lines.length
+    ? poem.lines.slice(0, step).reduce((total, line) => total + line.verses.length, 0) : -1;
   return (
     <header className="poem-header">
       <button className="poem-tool" type="button" aria-label="返回选诗" onClick={onBackHome}><Home /></button>
       <div className="poem-scroll">
         <div className="poem-byline"><strong>{poem.title}</strong><small>{poem.dynastyAuthor}</small></div>
-        <div className="poem-verses">
-          {poem.lines.map((line, index) => (
-            <span key={line.voiceKey} data-active={index === activeLineIndex} data-done={index < activeLineIndex}>
-              {line.text}
-            </span>
-          ))}
-        </div>
+        <PoemVerses poem={poem} waitingVerse={waitingVerse} />
       </div>
       <button className="poem-tool poem-replay" type="button" aria-label="再听一遍" onClick={onReplayAudio}><Volume2 /></button>
     </header>

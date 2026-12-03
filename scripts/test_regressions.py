@@ -270,7 +270,7 @@ async def game_and_resets(browser, base):
             await button(page, f"展开第{i}片嫩荷叶").tap()
         await button(page, "点点莲叶间的小红鱼").tap()
         for i, direction in enumerate("东西南北"):
-            await page.wait_for_function("i => document.querySelectorAll('.poem-verses span')[i]?.dataset.active === 'true'", arg=i+2)
+            await page.wait_for_function("i => document.querySelectorAll('.poem-verses span')[i]?.dataset.active === 'true'", arg=i+3)
             await button(page, "莲叶" + direction).focus()
             await page.keyboard.press("Enter")
         await page.wait_for_function("typeof window.allowMic === 'function'")

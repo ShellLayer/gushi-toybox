@@ -1,13 +1,26 @@
 import { voiceClipUrl } from '../utils/assetUrls';
 import { VOICE_MANIFEST, type VoiceKey } from '../data/voiceManifest';
 import { TEXTBOOK_CLIPS } from '../data/poems';
-import type { ReadingClip } from '../types';
+import { verseInRecording } from './poemTiming';
+import type { PoemId, ReadingClip } from '../types';
 import { getParentVoice } from '../storage/parentVoiceDb';
 import { soundEngine } from './soundEngine';
 import { classroomMuted } from '../classroom';
 import { textbookPlayer, type ReadingFailure, type ReadingResult } from './textbookPlayer';
 
 class VoiceManager {
+  private verse: { poemId: PoemId; index: number } | null = null;
+  private verseListeners = new Set<() => void>();
+  public getVerse = () => this.verse;
+  public subscribeVerse = (listener: () => void) => {
+    this.verseListeners.add(listener);
+    return () => { this.verseListeners.delete(listener); };
+  };
+  private showVerse(poemId?: PoemId, index = -1) {
+    if (this.verse?.poemId === poemId && (!poemId || this.verse?.index === index)) return;
+    this.verse = poemId ? { poemId, index } : null;
+    this.verseListeners.forEach(listener => listener());
+  }
   private playToken = 0;
   private activeAudio: HTMLAudioElement | null = null;
   private activeTimer: number | null = null;
@@ -17,6 +30,7 @@ class VoiceManager {
 
   public stopSpeech(): void {
     this.playToken += 1;
+    this.showVerse();
     this.cleanupCurrent(true);
   }
 
@@ -59,7 +73,7 @@ class VoiceManager {
   }
 
   // In the demonstration dialog, the selected reader must match the voice heard.
-  public async listenToTextbook(clip: ReadingClip, onTime?: (seconds: number) => void, onRetry?: () => void): Promise<ReadingResult> {
+  public async listenToTextbook(clip: ReadingClip, onTime?: (seconds: number, duration: number) => void, onRetry?: () => void): Promise<ReadingResult> {
     this.stopSpeech();
     const token = this.playToken;
     soundEngine.duckBgm(true);
@@ -83,7 +97,7 @@ class VoiceManager {
     if (token === this.playToken) soundEngine.duckBgm(false);
   }
 
-  private async playReading(clip: ReadingClip, token: number, onTime?: (seconds: number) => void, onRetry?: () => void): Promise<ReadingResult> {
+  private async playReading(clip: ReadingClip, token: number, onTime?: (seconds: number, duration: number) => void, onRetry?: () => void): Promise<ReadingResult> {
     const fromNetwork = /^https?:\/\//i.test(clip.url);
     if (fromNetwork && !navigator.onLine) return { status: 'failed', reason: 'offline', position: clip.start };
 
@@ -101,9 +115,18 @@ class VoiceManager {
 
   public async speak(key: VoiceKey): Promise<void> {
     if (classroomMuted) return;
-    this.playToken += 1;
-    const myToken = this.playToken;
-    this.cleanupCurrent(true);
+    this.stopSpeech();
+    const token = this.playToken;
+    try { await this.speakTake(key, token); }
+    finally { if (this.playToken === token) this.showVerse(); }
+  }
+
+  private async speakTake(key: VoiceKey, myToken: number): Promise<void> {
+    const clip = TEXTBOOK_CLIPS.get(key);
+    const mark = (relative: number) => {
+      if (clip && myToken === this.playToken) this.showVerse(clip.poemId, relative < 0 ? -1 : clip.firstVerse + relative);
+    };
+    if (clip) mark(clip.verses.length === 1 ? 0 : -1);
 
     const text = VOICE_MANIFEST[key];
     const safetyMs = Math.max(2600, text.length * 420);
@@ -117,13 +140,14 @@ class VoiceManager {
     if (parentBlob) {
       const objectUrl = URL.createObjectURL(parentBlob);
       try {
-        const result = await textbookPlayer.play({ url: objectUrl, localFile: parentBlob, start: 0, end: Infinity });
+        const result = await textbookPlayer.play({ url: objectUrl, localFile: parentBlob, start: 0, end: Infinity }, (now, duration) => {
+          mark(verseInRecording(key, 'own', now, duration));
+        });
         if (myToken !== this.playToken) return;
         if (result.status === 'ended') { soundEngine.duckBgm(false); return; }
       } finally { URL.revokeObjectURL(objectUrl); }
     }
 
-    const clip = TEXTBOOK_CLIPS.get(key);
     if (clip) {
       soundEngine.duckBgm(true);
       const announceWait = (state: 'loading' | 'retrying') => {
@@ -133,7 +157,8 @@ class VoiceManager {
       };
       const timer = window.setTimeout(() => announceWait('loading'), 950);
       let heardRecording = false;
-      const result = await this.playReading(clip, myToken, () => {
+      const result = await this.playReading(clip, myToken, (now) => {
+        mark(verseInRecording(key, 'official', now));
         clearTimeout(timer);
         if (!heardRecording || this.waitingForReading) this.onSceneReading?.(null);
         this.waitingForReading = false;
@@ -151,6 +176,24 @@ class VoiceManager {
         return;
       }
       this.onSceneReading?.(result);
+
+      const backup = await textbookPlayer.play({ url: voiceClipUrl(key), start: 0, end: Infinity },
+        now => mark(verseInRecording(key, 'bundled', now)));
+      if (myToken !== this.playToken) return;
+      if (backup.status === 'ended') { soundEngine.duckBgm(false); return; }
+
+      // Some system voices omit word-boundary events. Start each verse on actual utterance playback.
+      const firstText = clip.verses[0].text.replace(/[，。！？]+$/, '');
+      const intro = text.slice(0, Math.max(0, text.indexOf(firstText)));
+      if (intro) {
+        mark(-1);
+        await this.playSpeechSynthesis(intro, myToken, safetyMs);
+      }
+      for (const [i, verse] of clip.verses.entries()) {
+        if (myToken !== this.playToken) return;
+        await this.playSpeechSynthesis(verse.text, myToken, safetyMs, () => mark(i));
+      }
+      return;
     }
 
     // Game directions and the offline backup are bundled with the game.
@@ -208,7 +251,7 @@ class VoiceManager {
     });
   }
 
-  private playSpeechSynthesis(text: string, token: number, safetyMs: number): Promise<void> {
+  private playSpeechSynthesis(text: string, token: number, safetyMs: number, onStart?: () => void): Promise<void> {
     return new Promise((resolve) => {
       if (
         token !== this.playToken ||
@@ -255,6 +298,7 @@ class VoiceManager {
         }
 
         utter.onend = finish;
+        utter.onstart = () => onStart?.();
         utter.onerror = finish;
         window.speechSynthesis.speak(utter);
       } catch {

@@ -72,3 +72,4 @@
   .rec-header h1 svg { display: none; }
   .rec-header > span { font-size: 12px; }
 }
+.rec-lines p[aria-current="true"] { color: #9c4534; background: #f6e3cf; border-radius: 4px; }

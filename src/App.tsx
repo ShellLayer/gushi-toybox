@@ -42,6 +42,7 @@ export const App: React.FC = () => {
   const [screen, setScreen] = useState<AppScreen>(readScreen);
   const grade = readGrade();
   const rewardRequest = useRef<symbol | null>(null);
+  const gardenPoem = useRef<PoemId | undefined>(undefined);
   const [poemStep, setPoemStep] = useState(0);
   const [replaySignal, setReplaySignal] = useState(0);
 
@@ -206,7 +207,7 @@ export const App: React.FC = () => {
             progress={progress}
             onSelectPoem={handleEnterPoem}
             onOpenLibrary={openLibrary}
-            onOpenGarden={() => navigate({ view: 'garden' })}
+            onOpenGarden={() => { gardenPoem.current = undefined; navigate({ view: 'garden' }); }}
             onOpenParentGate={() => setGatePurpose('parentCenter')}
           />
         )}
@@ -224,7 +225,7 @@ export const App: React.FC = () => {
           <div className="poem-screen">
             <PoemHeaderCard
               poem={POEMS[screen.poemId]}
-              activeLineIndex={Math.min(poemStep, POEMS[screen.poemId].lines.length - 1)}
+              step={poemStep}
               onBackHome={handleBackHome}
               onReplayAudio={() => {
                 soundEngine.unlockAudio();
@@ -264,7 +265,10 @@ export const App: React.FC = () => {
           <StickerRewardModal
             poemId={screen.poemId}
             newlyUnlocked={screen.newlyUnlocked}
-            onGoGarden={() => navigate({ view: 'garden', poem: null, entry: null, term: null }, 'replace')}
+            onGoGarden={() => {
+              gardenPoem.current = screen.poemId;
+              navigate({ view: 'garden', poem: null, entry: null, term: null }, 'replace');
+            }}
             onBackHome={handleBackHome}
           />
         )}
@@ -272,6 +276,8 @@ export const App: React.FC = () => {
         {screen.kind === 'garden' && (
           <StickerGarden
             progress={progress}
+            initialPoem={gardenPoem.current}
+            onStartPoem={handleEnterPoem}
             onUpdatePlaced={handleUpdatePlaced}
             onBackHome={handleBackHome}
           />

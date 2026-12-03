@@ -1,11 +1,18 @@
+import type { StickerId } from '../types';
+import { STICKER_LIST } from './stickers';
 import { grade3Voices } from './grade3';
 import { grade4Voices } from './grade4';
 import { questionVoices } from './verseQuestions';
+
+const gardenClues = Object.fromEntries(STICKER_LIST.map(sticker =>
+  [`garden_find_${sticker.id}`, `在这两张画里，找一找${sticker.name.replace('画印', '')}。`],
+)) as Record<`garden_find_${StickerId}`, string>;
 
 export const VOICE_MANIFEST = {
   ...grade3Voices,
   ...grade4Voices,
   ...questionVoices,
+  ...gardenClues,
   quiz_how: '点图形，可以再听一遍。选好了，就点对勾。',
   quiz_confirm: '想选这个，就点对勾。',
   quiz_retry: '再听一句诗。听完了，可以换一个答案。',
@@ -14,7 +21,10 @@ export const VOICE_MANIFEST = {
   mic_invite: '轮到你读诗了！对着荷花慢慢读，看看花瓣怎样打开。你也可以轻拍花朵。',
   mic_praise: '看，荷花为你开了！去领这首诗的小贴纸吧。',
   sticker_unlock: '你收到了诗里的贴纸！去百宝园，把它们摆进自己的画里吧。',
-  garden_welcome: '这里是你的古诗百宝园。拖动贴纸布置画面，轻点贴纸，还能听见对应的诗句。',
+  garden_welcome: '这里是你的古诗百宝园。点一张贴纸，就能从头听完整首诗。也可以点小耳朵，听诗找画。',
+  garden_retry: '再看看两张画，听听要找什么。',
+  garden_found: '找到了！把这首诗连起来听一遍吧。',
+  garden_empty: '百宝园等着你的第一张画呢。点中间的按钮，一起去找大白鹅吧！',
   sleep_guard: '大白鹅盖好小被子了。让眼睛也休息一下，看看窗外远处的风景吧。',
 
   // 《咏鹅》

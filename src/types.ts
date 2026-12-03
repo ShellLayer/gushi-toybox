@@ -22,7 +22,7 @@ export type StickerId =
   | 'stork_tower'
   | 'willow_tree'
   | 'spring_scissors'
-  | `${UpperPoemId}_stamp`;
+  | `${UpperPoemId}_${'stamp' | 'companion'}`;
 
 export type SoundEffectType = 'goose' | 'water' | 'bird' | 'pentatonic' | 'wind';
 
@@ -51,7 +51,6 @@ export interface StickerDef {
   name: string;
   poemId: PoemId;
   voiceKey: VoiceKey;
-  artwork?: PoemId;
   soundType: SoundEffectType;
   defaultX: number;
   defaultY: number;

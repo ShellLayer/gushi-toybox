@@ -1,3 +1,4 @@
+import { verseInRecording } from '../audio/poemTiming';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Ear, ExternalLink, Eye, Headphones, Leaf, List, Pause, Play, Search } from 'lucide-react';
@@ -126,6 +127,7 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
   const [failure, setFailure] = useState<ReadingFailure | null>(null);
   const [loading, setLoading] = useState<'initial' | 'retry' | null>(null);
   const [backupNotice, setBackupNotice] = useState('');
+  const [activeVerse, setActiveVerse] = useState(-1);
   const [revealed, setRevealed] = useState<number | null>(null);
   const [fileMessage, setFileMessage] = useState('');
   const [useAuxiliary, setUseAuxiliary] = useState(false);
@@ -160,6 +162,7 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
     setBackupNotice('');
     setLoading(null);
     position.current = null;
+    setActiveVerse(-1);
   }
   async function changeAudio(key: typeof fileKey | typeof passageKey, file?: Blob) {
     stop();
@@ -207,9 +210,13 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
       const start = resumeTime ?? track.start;
       resumeTime = undefined;
       position.current = { mode, index, time: start, backup: useBackup };
-      const result = await voiceManager.listenToTextbook({ ...track, start }, now => {
+      const result = await voiceManager.listenToTextbook({ ...track, start }, (now, duration) => {
         if (ticket !== request.current) return;
         position.current = { mode, index, time: now, backup: useBackup };
+        if (mode === 'full' && game) {
+          const source = track.localFile ? 'own' : track.url === game.readingAudio ? 'official' : 'bundled';
+          setActiveVerse(verseInRecording(game.fullVoiceKey, source, now, duration));
+        }
         setLoading(null);
       }, () => { if (ticket === request.current) setLoading('retry'); });
       if (ticket !== request.current) return;
@@ -229,6 +236,7 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
     setPlaying(null);
     setLoading(null);
     position.current = null;
+    setActiveVerse(-1);
   }
   return <>
     <button type="button" className="rec-list-back" onClick={onList}><List size={17}/>返回本册目录</button>
@@ -264,7 +272,7 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
     {clip.type === 'guide' && <small className="rec-source-type">这段提示说明读哪一段。可对照教材原文跟家人读，或选用本机教材配音。</small>}
     {lines.length > 0 ? <div className="rec-lines" aria-label="诵读正文">
       {revealed === 0 && <p className="rec-clue"><Ear size={20}/>试着背出第一句。</p>}
-      {lines.slice(0, revealed ?? lines.length).map((line, i) => <p key={i}>{line}</p>)}
+      {lines.slice(0, revealed ?? lines.length).map((line, i) => <p key={i} aria-current={i === activeVerse ? 'true' : undefined}>{line}</p>)}
       {revealed !== null && revealed < lines.length && <button type="button" onClick={() => setRevealed(revealed + 1)}><Eye size={16}/>揭晓第 {revealed + 1} 句</button>}
     </div> : <div className="rec-book-prompt"><BookOpen size={22}/><a href={item.source} target="_blank" rel="noreferrer">对照课本，读一读指定篇段 <ExternalLink size={14}/></a></div>}
     <div className="rec-actions rec-practice">

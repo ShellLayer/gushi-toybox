@@ -1,3 +1,4 @@
+import { PaintedMotif } from '../StickerArt';
 import { artworkUrl } from '../../utils/assetUrls';
 import { useSceneNarration } from './useSceneNarration';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -68,18 +69,18 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    grad.addColorStop(0, 'rgba(232, 242, 246, 0.90)');
-    grad.addColorStop(1, 'rgba(245, 243, 234, 0.86)');
+    grad.addColorStop(0, 'rgba(230, 236, 230, 0.71)');
+    grad.addColorStop(1, 'rgba(239, 233, 216, 0.62)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Subtle soft cloud circles & morning droplets for visual cue
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
     for (let i = 0; i < 14; i++) {
       const cx = (i * 89 + 40) % canvas.width;
       const cy = (i * 67 + 50) % canvas.height;
       ctx.beginPath();
-      ctx.arc(cx, cy, 38 + (i % 3) * 14, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 3 + (i % 3) * 2, 0, Math.PI * 2);
       ctx.fill();
     }
   }, [mistCleared]);
@@ -278,50 +279,24 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
         }}
       >
         <defs>
-          <linearGradient id="cxWall" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FAF1DF" />
-            <stop offset="100%" stopColor="#EEDEC1" />
-          </linearGradient>
           <clipPath id="windowClip">
-            <rect x="175" y="130" width="650" height="425" rx="18" />
+            <rect x="118" y="124" width="772" height="342" />
           </clipPath>
         </defs>
 
-        {/* Warm Room Wall */}
-        <rect width="1000" height="625" fill="url(#cxWall)" />
-
-        {/* Outside Spring Garden inside Window Clip */}
+        <image href={artworkUrl('chunxiao-window')} width="1000" height="625" preserveAspectRatio="xMidYMid slice" pointerEvents="none" />
         <g clipPath="url(#windowClip)">
-          <image href={artworkUrl('chunxiao')} x="175" y="130" width="650" height="425" preserveAspectRatio="xMidYMid slice" pointerEvents="none" />
-
-          {/* Warm Morning Sunbeams */}
-          {mistCleared && (
-            <g opacity="0.48" style={{ pointerEvents: 'none' }}>
-              <circle cx="745" cy="190" r="44" fill="#F5CE5B" />
-              <polygon points="710,200 260,555 440,555" fill="#FFF8D8" opacity="0.55" />
-            </g>
-          )}
-
-          {/* Pastel Rainbow after Rain */}
-          {currentStep >= 3 && (
-            <g opacity="0.72" className="anim-pop" style={{ pointerEvents: 'none' }}>
-              <path d="M235 445 A270 220 0 0 1 765 445" fill="none" stroke="#F29398" strokeWidth="10" />
-              <path d="M248 445 A257 207 0 0 1 752 445" fill="none" stroke="#F5CE5B" strokeWidth="10" />
-              <path d="M261 445 A244 194 0 0 1 739 445" fill="none" stroke="#74C0BC" strokeWidth="10" />
-            </g>
-          )}
-
           {/* Fallen Petal Carpet */}
           {petalShakes > 0 && (
             <g opacity={Math.min(1, petalShakes * 0.35)}>
               {[
-                [260, 505],
-                [340, 490],
-                [420, 515],
-                [510, 495],
-                [600, 520],
-                [690, 495],
-                [740, 515],
+                [260, 430],
+                [340, 421],
+                [420, 435],
+                [510, 421],
+                [600, 440],
+                [690, 421],
+                [740, 435],
               ].map(([px, py], idx) => (
                 <ellipse
                   key={idx}
@@ -334,22 +309,6 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
               ))}
             </g>
           )}
-
-          {/* Peach Tree Branch */}
-          <path
-            d="M175 375 Q360 365 500 340 Q650 315 825 355"
-            stroke="#8B684E"
-            strokeWidth="16"
-            fill="none"
-            strokeLinecap="round"
-          />
-          <path
-            d="M350 362 Q355 290 385 245 M615 335 Q635 280 655 242"
-            stroke="#8B684E"
-            strokeWidth="10"
-            fill="none"
-            strokeLinecap="round"
-          />
 
           {/* Peach Blossom Clusters (Interactive in Step 3) */}
           {[
@@ -370,33 +329,13 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
                   cy="0"
                   r="58"
                   fill="none"
-                  stroke="#F5CE5B"
+                  stroke="#a87633"
                   strokeWidth="4"
                   className="anim-breathe"
                 />
               )}
               <g className={currentStep === 3 ? 'anim-sway' : ''}>
-                {[
-                  [-24, 10, 0.9],
-                  [16, -12, 1],
-                  [26, 16, 0.82],
-                  [-4, -20, 0.86],
-                ].map(([bx, by, sc], bIdx) => (
-                  <g key={bIdx} transform={`translate(${bx}, ${by}) scale(${sc})`}>
-                    {[0, 72, 144, 216, 288].map((deg) => (
-                      <ellipse
-                        key={deg}
-                        cx="0"
-                        cy="-12"
-                        rx="8"
-                        ry="12"
-                        fill={bIdx % 2 === 0 ? '#F7B2B7' : '#F29398'}
-                        transform={`rotate(${deg})`}
-                      />
-                    ))}
-                    <circle cx="0" cy="0" r="5" fill="#F5CE5B" />
-                  </g>
-                ))}
+                <PaintedMotif id="peach_blossom" x={-80} y={-63} width={160} height={126} />
               </g>
             </g>
           ))}
@@ -433,7 +372,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
                       rx="76"
                       ry="44"
                       fill="none"
-                      stroke="#F5CE5B"
+                      stroke="#a87633"
                       strokeWidth="4"
                       className="anim-breathe"
                     />
@@ -450,13 +389,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
                     ))}
                   </>
                 )}
-                <ellipse cx="0" cy="12" rx="64" ry="26" fill="#DCECF2" />
-                <circle cx="-26" cy="-2" r="26" fill="#EBF4F7" />
-                <circle cx="6" cy="-10" r="30" fill="#F4FAFC" />
-                <circle cx="34" cy="2" r="22" fill="#EBF4F7" />
-                <circle cx="-12" cy="4" r="3.2" fill="#4A3E35" />
-                <circle cx="14" cy="4" r="3.2" fill="#4A3E35" />
-                <path d="M-4 12 Q3 18 10 12" fill="none" stroke="#4A3E35" strokeWidth="2.6" strokeLinecap="round" />
+                <PaintedMotif id="rain_cloud" x={-76} y={-48} width={152} height={96} />
               </g>
             </g>
           )}
@@ -483,66 +416,38 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
                     cy="-10"
                     r="44"
                     fill="none"
-                    stroke="#F5CE5B"
+                    stroke="#a87633"
                     strokeWidth="4"
                     className="anim-breathe"
                   />
                 )}
                 <g className={awake ? 'anim-bounce' : ''}>
-                  <ellipse cx="0" cy="-8" rx="22" ry="18" fill="#F5CE5B" />
-                  <circle cx="-8" cy="-24" r="14" fill="#F5CE5B" />
-                  <path d="M4 -14 Q22 -22 24 -4 Q12 4 0 -2 Z" fill="#E5B339" />
-                  <path d="M-21 -24 L-31 -20 L-20 -17 Z" fill="#E56B55" />
-                  {awake ? (
-                    <circle cx="-12" cy="-26" r="3" fill="#3D342C" />
-                  ) : (
-                    <>
-                      <path d="M-16 -26 Q-12 -22 -8 -26" fill="none" stroke="#3D342C" strokeWidth="2.4" strokeLinecap="round" />
-                      <text x="12" y="-36" fill="#6C8B9E" fontSize="16" fontWeight="800">
-                        z
-                      </text>
-                    </>
-                  )}
-                  <circle cx="-6" cy="-21" r="3.8" fill="#F29398" opacity="0.65" />
+                  <PaintedMotif id="oriole" x={-56} y={-58} width={112} height={100} />
                 </g>
               </g>
             );
           })}
         </g>
 
-        {/* Classical Wooden Lattice Window Frame */}
-        <g style={{ pointerEvents: 'none' }}>
-          <rect
-            x="175"
-            y="130"
-            width="650"
-            height="425"
-            rx="18"
-            fill="none"
-            stroke="#9B714E"
-            strokeWidth="16"
-          />
-          <line x1="175" y1="560" x2="825" y2="560" stroke="#855E3E" strokeWidth="18" strokeLinecap="round" />
-        </g>
       </svg>
 
       {/* Step 0 Frosted Window Mist Canvas */}
       {!mistCleared && (
         <canvas
           ref={mistCanvasRef}
-          width={650}
-          height={425}
+          width={772}
+          height={342}
           onPointerDown={handleMistPointerDown}
           onPointerMove={handleMistPointerMove}
           onPointerUp={handleMistPointerUp}
           onPointerCancel={handleMistPointerUp}
           style={{
             position: 'absolute',
-            left: '17.5%',
-            top: '20.8%',
-            width: '65%',
-            height: '68%',
-            borderRadius: 16,
+            left: '11.8%',
+            top: '19.84%',
+            width: '77.2%',
+            height: '54.72%',
+            borderRadius: 0,
             zIndex: 18,
             touchAction: 'none',
             pointerEvents: currentStep === 0 ? 'auto' : 'none',

@@ -7,6 +7,7 @@ import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
 import type { PoemId } from '../types';
 import { ParticleCanvas, type ParticleCanvasHandle } from './ParticleCanvas';
+import { PoemVerses } from './PoemHeaderCard';
 
 interface MagicMicStageProps {
   poemId: PoemId;
@@ -163,9 +164,7 @@ export const MagicMicStage: React.FC<MagicMicStageProps> = ({
           <div style={{ fontSize: 18, fontWeight: 800, color: '#4A3E35', marginBottom: 2 }}>
             {poem.title}<span className="mic-heading__activity"> · 跟读魔法花</span>
           </div>
-          <div style={{ fontSize: 15, fontWeight: 600, color: '#7A6B5D' }}>
-            {poem.lines.map((l) => l.text).join(' ')}
-          </div>
+          <PoemVerses poem={poem} />
         </div>
 
         <button
