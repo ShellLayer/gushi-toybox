@@ -18,6 +18,9 @@ on:
       - 'src/audio/**'
       - 'src/storage/**'
       - 'src/components/RecitationLibrary.tsx'
+      - 'src/components/scenes/VerseQuiz.tsx'
+      - 'src/data/verseQuestions.ts'
+      - 'public/audio/quiz_*.mp3'
 
 permissions:
   contents: read
@@ -54,5 +57,5 @@ jobs:
       - name: Prepare native UI tests
         run: command -v xcodegen || brew install xcodegen
       - run: npm ci && npm run build
-      - name: Play and seek a recording in Mobile Safari
+      - name: Check local recordings and spoken quizzes in Mobile Safari
         run: python3 scripts/test_ios_audio.py

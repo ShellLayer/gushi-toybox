@@ -342,3 +342,7 @@ body,
 }
 .progress-reset-confirm p { margin-block: 5px 9px; }
 .progress-reset-confirm button + button { margin-left: 8px; }
+.quiz-setting { display: inline-flex; align-items: center; gap: 9px; padding: 7px 12px; border: 1px solid #cbbb9e; border-radius: 10px; color: #395a45; cursor: pointer; }
+.quiz-setting input { width: 20px; height: 20px; accent-color: #395b46; }
+.quiz-setting span { font-size: 15px; font-weight: 700; }
+.quiz-setting small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; }

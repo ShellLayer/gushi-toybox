@@ -7,14 +7,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import re
+import json
+import subprocess
 import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT_DIR / "src" / "data"
-VOICE_SOURCES = {"voiceManifest.ts": "VOICE_MANIFEST", "grade3.ts": "grade3Voices", "grade4.ts": "grade4Voices"}
 OUTPUT_DIR = ROOT_DIR / "public" / "audio"
 
 VOICE_NAME = "zh-CN-XiaoyiNeural"
@@ -22,23 +21,19 @@ VOICE_RATE = "-10%"
 VOICE_PITCH = "+4Hz"
 
 
-def parse_manifest(ts_path: Path, export_name: str) -> dict[str, str]:
-    content = ts_path.read_text(encoding="utf-8")
-    block_match = re.search(
-        rf"export const {export_name}\s*=\s*\{{(.*?)\}}\s*as const;",
-        content,
-        re.DOTALL,
-    )
-    if not block_match:
-        raise RuntimeError(f"Cannot locate {export_name} in {ts_path}")
-
-    block = block_match.group(1)
-    entries: dict[str, str] = {}
-    for line in block.splitlines():
-        m = re.match(r"^\s*([a-zA-Z0-9_]+)\s*:\s*'([^']+)'\s*,?\s*$", line)
-        if m:
-            entries[m.group(1)] = m.group(2)
-    return entries
+def read_manifest() -> dict[str, str]:
+    # Read the game's actual prompts, including choices derived from the question data.
+    script = """
+        import { createServer } from 'vite';
+        const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+        try {
+            const { VOICE_MANIFEST } = await server.ssrLoadModule('/src/data/voiceManifest.ts');
+            console.log(JSON.stringify(VOICE_MANIFEST));
+        } finally { await server.close(); }
+    """
+    result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT_DIR,
+                            capture_output=True, encoding="utf-8", check=True)
+    return json.loads(result.stdout.strip().splitlines()[-1])
 
 
 async def synthesize_one(
@@ -93,11 +88,7 @@ async def main_async() -> int:
         return 1
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    entries = {
-        key: text
-        for filename, export_name in VOICE_SOURCES.items()
-        for key, text in parse_manifest(DATA_DIR / filename, export_name).items()
-    }
+    entries = read_manifest()
     refresh_keys = set(args.refresh)
     unknown_keys = refresh_keys.difference(entries)
     if unknown_keys:

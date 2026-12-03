@@ -89,6 +89,7 @@ export interface PlacedSticker {
 export interface EyeCareSettings {
   limitMinutes: number; // 0 means unlimited
   bgmEnabled: boolean;
+  spokenQuizzes: boolean;
 }
 
 export interface ProgressState {

@@ -216,6 +216,11 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
                 <Volume2 size={17} />
                 <span>轻柔背景音乐：{progress.settings.bgmEnabled ? '已开启' : '已关闭'}</span>
               </button>
+              <label className="quiz-setting">
+                <input type="checkbox" checked={progress.settings.spokenQuizzes}
+                  onChange={event => onUpdateSettings({ spokenQuizzes: event.target.checked })} />
+                <span>问答语音引导<small>读出题目和选项，孩子试听后点对勾作答。</small></span>
+              </label>
 
               <button
                 type="button"

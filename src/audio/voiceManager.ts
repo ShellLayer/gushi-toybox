@@ -68,6 +68,21 @@ class VoiceManager {
     return result;
   }
 
+  public async speakGuidance(key: VoiceKey): Promise<void> {
+    if (classroomMuted) return;
+    this.stopSpeech();
+    const token = this.playToken;
+    soundEngine.duckBgm(true);
+    // Reuse the unlocked media element for the whole question and start a tapped choice immediately.
+    const result = await textbookPlayer.play({ url: voiceClipUrl(key), start: 0, end: Infinity });
+    if (token !== this.playToken) return;
+    if (result.status === 'failed') {
+      const text = VOICE_MANIFEST[key];
+      await this.playSpeechSynthesis(text, token, Math.max(3500, text.length * 500));
+    }
+    if (token === this.playToken) soundEngine.duckBgm(false);
+  }
+
   private async playReading(clip: ReadingClip, token: number, onTime?: (seconds: number) => void, onRetry?: () => void): Promise<ReadingResult> {
     const fromNetwork = /^https?:\/\//i.test(clip.url);
     if (fromNetwork && !navigator.onLine) return { status: 'failed', reason: 'offline', position: clip.start };

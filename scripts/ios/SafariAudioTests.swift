@@ -33,7 +33,7 @@ final class SafariAudioTests: XCTestCase {
         let point = try XCTUnwrap(state.point)
         let web = safari.webViews.firstMatch
         let button = safari.webViews.buttons[label].firstMatch
-        if number == 1 {
+        if number == 1 || number == 11 {
             print("Safari before first touch:", safari.debugDescription.prefix(10000))
             for name in ["Continue", "Start Using Safari", "Not Now", "Done"] {
                 let prompt = safari.buttons[name].firstMatch
@@ -74,5 +74,13 @@ final class SafariAudioTests: XCTestCase {
 
         try tap("只听要背的段落", number: 1, in: safari)
         _ = try waitFor("PASS", step: 2)
+    }
+
+    @MainActor func testSpokenQuiz() throws {
+        continueAfterFailure = false
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:4173/ios-test.html?poem=shanxing")))
+        try tap("沿着石径向山上走", number: 11, in: safari)
+        _ = try waitFor("PASS", step: 12)
     }
 }

@@ -9,12 +9,14 @@ import { soundEngine } from '../../audio/soundEngine';
 import { voiceManager } from '../../audio/voiceManager';
 import { POEMS } from '../../data/poems';
 import { VERSE_QUESTIONS } from '../../data/verseQuestions';
+import { VerseQuiz } from './VerseQuiz';
 import type { PoemId, PoemSceneProps } from '../../types';
 import { ParticleCanvas, type ParticleCanvasHandle } from '../ParticleCanvas';
 import './IllustratedPoemScene.css';
 
 export interface IllustratedPoemSceneProps extends PoemSceneProps {
   poemId: PoemId;
+  spokenQuizzes: boolean;
 }
 
 type Gesture = 'tap' | 'up' | 'down' | 'right' | 'across';
@@ -114,13 +116,12 @@ const GENERIC_ACTION: PictureAction = {
 };
 
 function PictureSpread({
-  poemId, currentStep, replaySignal, onAdvanceStep, onPoemFinish,
+  poemId, spokenQuizzes, currentStep, replaySignal, onAdvanceStep, onPoemFinish,
 }: IllustratedPoemSceneProps) {
   const poem = POEMS[poemId];
   const line = poem.lines[currentStep];
   const action = PICTURE_ACTIONS[poemId]?.[currentStep] ?? GENERIC_ACTION;
   const [revealedStep, setRevealedStep] = useState(-1);
-  const [choice, setChoice] = useState<number | null>(null);
   const [questionDone, setQuestionDone] = useState(false);
   const question = !line && !questionDone ? VERSE_QUESTIONS[poemId] : undefined;
   const lastActivation = useRef(-1);
@@ -139,12 +140,9 @@ function PictureSpread({
     let active = true;
     const replay = lastReplay.current !== replaySignal;
     lastReplay.current = replaySignal;
+    if (question) return;
 
     void (async () => {
-      if (question) {
-        if (replay) await voiceManager.speak(poem.lines[question.clueLine].voiceKey);
-        return;
-      }
       if (!line) {
         if (!replay) soundEngine.playCelebration();
         await voiceManager.speak(poem.fullVoiceKey);
@@ -225,18 +223,8 @@ function PictureSpread({
         </>
       )}
       <ParticleCanvas ref={particles} />
-      {question && <section className="verse-question" aria-labelledby="verse-prompt">
-        <h2 id="verse-prompt">{question.prompt}</h2>
-        <div className="verse-question__choices">
-          {question.choices.map((option, index) => <button key={option} type="button"
-            aria-pressed={choice === index} disabled={choice === question.answer}
-            onClick={() => setChoice(index)}>{option}</button>)}
-        </div>
-        {choice !== null && <p role="status">{choice === question.answer
-          ? question.explanation : `再想想这句：“${poem.lines[question.clueLine].text}”`}</p>}
-        {choice === question.answer && <button type="button" className="verse-question__continue"
-          onClick={() => setQuestionDone(true)}>听全诗，去跟读</button>}
-      </section>}
+      {question && <VerseQuiz question={question} clue={poem.lines[question.clueLine]}
+        spokenQuizzes={spokenQuizzes} replaySignal={replaySignal} onContinue={() => setQuestionDone(true)} />}
       {!question && <div className="illustrated-poem__caption" role="status">
         {line && !revealed && <GestureIcon size={18} aria-hidden="true" />}
         {line ? (revealed ? line.text : action.label) : '听一遍全诗'}

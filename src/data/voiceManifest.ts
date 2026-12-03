@@ -1,9 +1,14 @@
 import { grade3Voices } from './grade3';
 import { grade4Voices } from './grade4';
+import { questionVoices } from './verseQuestions';
 
 export const VOICE_MANIFEST = {
   ...grade3Voices,
   ...grade4Voices,
+  ...questionVoices,
+  quiz_how: '点图形，可以再听一遍。选好了，就点对勾。',
+  quiz_confirm: '想选这个，就点对勾。',
+  quiz_retry: '再听一句诗。听完了，可以换一个答案。',
   // 全局引导
   welcome: '欢迎来到古诗小乐园！选一首诗，走进画里听一听、玩一玩吧。',
   mic_invite: '轮到你读诗了！对着荷花慢慢读，看看花瓣怎样打开。你也可以轻拍花朵。',

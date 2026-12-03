@@ -14,6 +14,7 @@ const DEFAULT_PROGRESS: ProgressState = {
   settings: {
     limitMinutes: 15,
     bgmEnabled: true,
+    spokenQuizzes: true,
   },
 };
 
@@ -39,6 +40,8 @@ export function loadProgress(): ProgressState {
           typeof parsed.settings?.bgmEnabled === 'boolean'
             ? parsed.settings.bgmEnabled
             : DEFAULT_PROGRESS.settings.bgmEnabled,
+        spokenQuizzes: typeof parsed.settings?.spokenQuizzes === 'boolean'
+          ? parsed.settings.spokenQuizzes : DEFAULT_PROGRESS.settings.spokenQuizzes,
       },
     };
   } catch {

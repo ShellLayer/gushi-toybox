@@ -6,11 +6,13 @@
   cue.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647;background:white;color:black;pointer-events:none';
   document.body.append(cue);
   const probe = () => JSON.parse(root.dataset.audioProbe || '{}');
-  const button = label => [...document.querySelectorAll('button')].find(b => !b.disabled && b.innerText.trim() === label);
+  const button = label => [...document.querySelectorAll('button')].find(b => !b.disabled
+    && (b.innerText.trim() === label || b.getAttribute('aria-label') === label));
   const reset = () => document.dispatchEvent(new Event('reset-probe'));
   let point;
   const report = message => fetch('/qa-result', {method:'POST', body:JSON.stringify({message, point, probe:probe(), ua:navigator.userAgent})});
-  let step = 0;
+  const quiz = new URLSearchParams(location.search).get('poem') === 'shanxing';
+  let step = quiz ? 10 : 0;
   async function wait(check, description) {
     const deadline = Date.now() + 55000;
     while (Date.now() < deadline) {
@@ -26,8 +28,9 @@
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const rect = el.getBoundingClientRect(), vp = visualViewport;
     const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    const target = document.elementFromPoint(x, y)?.closest('button');
     point = {x:x - vp.offsetLeft, y:y - vp.offsetTop, width:vp.width, height:vp.height,
-      target:document.elementFromPoint(x, y)?.closest('button')?.textContent};
+      target:target?.getAttribute('aria-label') || target?.textContent};
     if (point.target !== label) throw Error('Button hit test: ' + JSON.stringify(point));
     let trusted = false;
     el.addEventListener('click', e => { trusted = e.isTrusted; }, {capture:true, once:true});
@@ -38,6 +41,11 @@
   }
   try {
     if (!/iPhone.*Safari\//.test(navigator.userAgent)) throw Error('Expected Mobile Safari');
+    if (quiz) {
+      await testSpokenQuiz({tap, wait, button, report});
+      await report('PASS');
+      return;
+    }
     await wait(() => button('只听要背的段落'), 'Lesson ready');
     if (!sessionStorage.iosFixtureReady) {
       document.querySelector('.rec-own').open = true;

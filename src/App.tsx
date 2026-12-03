@@ -242,6 +242,7 @@ export const App: React.FC = () => {
             ) : (
               <IllustratedPoemScene
                 poemId={screen.poemId}
+                spokenQuizzes={progress.settings.spokenQuizzes}
                 currentStep={poemStep}
                 onAdvanceStep={setPoemStep}
                 onPoemFinish={() => handleFinishInteractiveScene(screen.poemId)}

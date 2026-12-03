@@ -1,4 +1,4 @@
-"""Exercise local M4A playback with XCTest tapping Mobile Safari on an Apple simulator."""
+"""Exercise local recordings and spoken quizzes with XCTest tapping Mobile Safari on an Apple simulator."""
 
 import array
 import functools
@@ -73,7 +73,7 @@ def main():
         TestPage.audio = (temp / "fixture.m4a").read_bytes()
         shell = (dist / "index.html").read_text(encoding="utf8")
         instrument = (scripts / "ios_audio_probe.js").read_text(encoding="utf8")
-        scenario = (scripts / "ios" / "scenario.js").read_text(encoding="utf8")
+        scenario = "\n".join((scripts / "ios" / name).read_text(encoding="utf8") for name in ["quiz.js", "scenario.js"])
         TestPage.html = shell.replace("<head>", "<head><script>" + instrument + "</script>").replace(
             "</body>", "<script>" + scenario + "</script></body>").encode()
         project = temp / "ios"

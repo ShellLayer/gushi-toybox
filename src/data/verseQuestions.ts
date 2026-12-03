@@ -43,4 +43,29 @@ const questions = {
   },
 } satisfies Record<UpperPoemId, VerseQuestion>;
 
-export const VERSE_QUESTIONS: Partial<Record<PoemId, VerseQuestion>> = questions;
+export const CHOICE_SHAPES = ['圆圈', '三角形', '方块'] as const;
+
+function voiceKeys(id: UpperPoemId) {
+  return {
+    prompt: `quiz_${id}_prompt`,
+    choices: [`quiz_${id}_circle`, `quiz_${id}_triangle`, `quiz_${id}_square`],
+    explanation: `quiz_${id}_explanation`,
+  } as const;
+}
+
+type QuestionKeys = ReturnType<typeof voiceKeys>;
+type QuestionClip = QuestionKeys['prompt' | 'explanation'] | QuestionKeys['choices'][number];
+export type GuidedQuestion = VerseQuestion & { voice: QuestionKeys };
+export const VERSE_QUESTIONS: Partial<Record<PoemId, GuidedQuestion>> = {};
+export const questionVoices = {} as Record<QuestionClip, string>;
+
+for (const id of Object.keys(questions) as UpperPoemId[]) {
+  const question = questions[id];
+  const voice = voiceKeys(id);
+  VERSE_QUESTIONS[id] = { ...question, voice };
+  questionVoices[voice.prompt] = question.prompt;
+  voice.choices.forEach((key, i) => {
+    questionVoices[key] = `${CHOICE_SHAPES[i]}。${question.choices[i]}。`;
+  });
+  questionVoices[voice.explanation] = `答对啦！${question.explanation}点箭头，听全诗，再跟着读。`;
+}
