@@ -82,7 +82,8 @@ final class SafariAudioTests: XCTestCase {
         safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:4173/ios-test.html?view=garden")))
         try tap("听全诗", number: 21, in: safari)
         try tap("霜叶画印", number: 22, in: safari)
-        _ = try waitFor("PASS", step: 23)
+        try tap("听全诗", number: 23, in: safari)
+        _ = try waitFor("PASS", step: 24)
     }
 
     @MainActor func testSpokenQuiz() throws {

@@ -63,7 +63,10 @@ class TextbookPlayer {
 
   private playMedia(clip: ReadingClip, onTime?: (seconds: number, duration: number) => void): Promise<ReadingResult> {
     const audio = this.audio ??= new Audio();
-    const sameSource = this.source === clip.url && !audio.error && (audio.hasAttribute('src') || this.hls !== null);
+    // WebKit can resolve play() and then pause at zero if an ended element is rewound in the same turn.
+    // Reopen a finished file on the unlocked element. Consecutive sections still share the loaded recording.
+    const sameSource = this.source === clip.url && !audio.ended && !audio.error
+      && (audio.hasAttribute('src') || this.hls !== null);
     return new Promise((resolve) => {
       const listeners = new AbortController();
       const { signal } = listeners;

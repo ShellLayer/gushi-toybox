@@ -63,6 +63,9 @@
         if (starts !== 1 || seen.join('') !== '远上寒山石径斜，白云生处有人家。停车坐爱枫林晚，霜叶红于二月花。') {
           throw Error('Interrupted album reading: ' + starts + ' / ' + seen);
         }
+        await tap('听全诗');
+        await wait(() => seen.length === 8 && button('听全诗'), 'Replay after the end');
+        if (starts !== 2 || seen.slice(4).join('') !== seen.slice(0, 4).join('')) throw Error('Replay cues: ' + seen);
         await report('Safari heard one continuous take with four highlighted verses across two taps');
         await report('PASS');
       } finally { clearInterval(sample); HTMLMediaElement.prototype.play = play; }
