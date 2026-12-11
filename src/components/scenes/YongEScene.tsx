@@ -1,3 +1,4 @@
+import { inClassroom } from '../../classroom';
 import { PictureHint, activateWithKey } from './PictureHint';
 import { PaintedMotif } from '../StickerArt';
 import { artworkUrl } from '../../utils/assetUrls';
@@ -51,7 +52,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
       if (mountedRef.current && !isTransitioningRef.current) {
         setIdleVisible(true);
       }
-    }, 4000);
+    }, inClassroom ? 2100 : 4000);
   }, []);
 
   useEffect(() => {
@@ -276,9 +277,9 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
     const target = reedCoords[firstMissing >= 0 ? firstMissing : 0];
     hintPos = { x: target.x, y: target.y, mode: 'tap' };
   } else if (currentStep === 1) {
-    hintPos = { x: 455, y: 340, mode: 'swipeUp' };
+    hintPos = { x: 455, y: 340, mode: inClassroom ? 'tap' : 'swipeUp' };
   } else if (currentStep === 2) {
-    hintPos = { x: 500, y: 515, mode: 'swipeX' };
+    hintPos = { x: 500, y: 515, mode: inClassroom ? 'tap' : 'swipeX' };
   } else if (currentStep === 3) {
     hintPos = { x: leadGooseX - 4, y: 486, mode: 'tap' };
   }
@@ -506,8 +507,8 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
 
       <ParticleCanvas ref={particlesRef} />
       {currentStep === 0 && <PictureHint label="拨开芦苇，找三只白鹅" count={reedsFound.filter(Boolean).length} goal={3} />}
-      {currentStep === 1 && <PictureHint label="向上摸一摸白鹅的长颈" gesture="up" />}
-      {currentStep === 2 && <PictureHint label="划一划水面" count={Math.floor(floatProgress / 60)} goal={3} gesture="across" />}
+      {currentStep === 1 && <PictureHint label={inClassroom ? '点白鹅的长颈' : '向上摸一摸白鹅的长颈'} gesture={inClassroom ? 'tap' : 'up'} />}
+      {currentStep === 2 && <PictureHint label={inClassroom ? '点点水面' : '划一划水面'} count={Math.floor(floatProgress / 60)} goal={3} gesture={inClassroom ? 'tap' : 'across'} />}
       {currentStep === 3 && <PictureHint label="轻拍三下红脚掌" count={paddleCount} goal={3} />}
     </div>
   );

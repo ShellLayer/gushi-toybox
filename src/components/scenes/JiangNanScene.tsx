@@ -1,3 +1,4 @@
+import { inClassroom } from '../../classroom';
 import { PictureHint, activateWithKey } from './PictureHint';
 import { PaintedMotif } from '../StickerArt';
 import { artworkUrl } from '../../utils/assetUrls';
@@ -55,7 +56,7 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
       if (mountedRef.current && !isTransitioningRef.current) {
         setIdleVisible(true);
       }
-    }, 4000);
+    }, inClassroom ? 2100 : 4000);
   }, []);
 
   useEffect(() => {

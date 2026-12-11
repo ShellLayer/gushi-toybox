@@ -35,6 +35,20 @@ body,
   touch-action: none;
 }
 
+/* The classroom already has a picture strip for switching poems. */
+.tutu-classroom .poem-screen .poem-tool,
+.tutu-classroom .mic-toolbar .poem-tool { width: clamp(48px, 8cqw, 68px); }
+.tutu-classroom .poem-tool svg { width: 64%; height: 64%; }
+.tutu-classroom .picture-hint { font-size: clamp(16px, 2.7cqw, 23px); }
+@media (orientation: landscape) {
+  .tutu-classroom .stage-frame:has(.poem-screen) {
+    width: min(100%, 160dvh);
+    height: min(100%, 62.5vw);
+    border-radius: 12px;
+  }
+  .tutu-classroom .poem-header { inset: 6px 10px auto; }
+}
+
 /* Allow scrolling and text interaction inside Parent Center modal only */
 .parent-scrollable,
 .parent-scrollable * {

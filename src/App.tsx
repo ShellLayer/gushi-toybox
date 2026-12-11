@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { returnToClassroom } from './classroom';
 import { POEMS } from './data/poems';
 import { soundEngine } from './audio/soundEngine';
 import { voiceManager } from './audio/voiceManager';
@@ -145,6 +146,7 @@ export const App: React.FC = () => {
   };
 
   const handleBackHome = () => {
+    if (returnToClassroom()) return;
     if (screen.kind === 'garden') goHome();
     else navigate({ poem: null }, 'up');
   };

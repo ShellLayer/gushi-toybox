@@ -1,3 +1,4 @@
+import { inClassroom } from '../classroom';
 import { useEffect, useRef } from 'react';
 import { Home, Flower2 } from 'lucide-react';
 import { POEMS, STICKERS } from '../data/poems';
@@ -51,7 +52,7 @@ export function StickerRewardModal({ poemId, newlyUnlocked, onGoGarden, onBackHo
             <Flower2 /><span>去百宝园贴一贴</span>
           </button>
           <button type="button" onClick={onBackHome} className="toy-btn reward-home">
-            <Home /><span>回去选诗</span>
+            <Home /><span>{inClassroom ? '回教室' : '回去选诗'}</span>
           </button>
         </div>
       </section>

@@ -1,3 +1,4 @@
+import { inClassroom } from '../../classroom';
 import { PictureHint, activateWithKey } from './PictureHint';
 import { PaintedMotif } from '../StickerArt';
 import { artworkUrl } from '../../utils/assetUrls';
@@ -46,7 +47,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
       if (mountedRef.current && !isTransitioningRef.current) {
         setIdleVisible(true);
       }
-    }, 4000);
+    }, inClassroom ? 2100 : 4000);
   }, []);
 
   useEffect(() => {
@@ -163,13 +164,21 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
     }
   };
 
+  const wipeBand = (canvas: HTMLCanvasElement) => {
+    const rect = canvas.getBoundingClientRect();
+    for (let i = 1; i < 10; i++) {
+      wipeAtClientPos(rect.left + rect.width * i / 10, rect.top + rect.height * (wipeProgress + 1) / 4);
+    }
+  };
+
   const handleMistPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     soundEngine.unlockAudio();
     resetIdleTimer();
     e.currentTarget.setPointerCapture(e.pointerId);
     wipingRef.current = true;
     soundEngine.playSoftTap();
-    wipeAtClientPos(e.clientX, e.clientY);
+    if (inClassroom) wipeBand(e.currentTarget);
+    else wipeAtClientPos(e.clientX, e.clientY);
   };
 
   const handleMistPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -250,7 +259,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
   let hintPos: { x: number; y: number; mode: 'tap' | 'swipeX' | 'swipeUp' } = {
     x: 500,
     y: 330,
-    mode: 'swipeX',
+    mode: inClassroom ? 'tap' : 'swipeX',
   };
   if (currentStep === 1) {
     const first = birdsAwake.findIndex((v) => !v);
@@ -446,10 +455,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
           onKeyDown={event => {
             if (!activateWithKey(event) || currentStep !== 0 || isTransitioningRef.current) return;
             soundEngine.unlockAudio();
-            const rect = event.currentTarget.getBoundingClientRect();
-            for (let i = 1; i < 10; i++) {
-              wipeAtClientPos(rect.left + rect.width * i / 10, rect.top + rect.height * (wipeProgress + 1) / 4);
-            }
+            wipeBand(event.currentTarget);
           }}
           width={772}
           height={342}
@@ -493,7 +499,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
       </svg>
 
       <ParticleCanvas ref={particlesRef} />
-      {currentStep === 0 && <PictureHint label="擦一擦窗上的雾" count={wipeProgress} goal={3} gesture="across" />}
+      {currentStep === 0 && <PictureHint label={inClassroom ? '点窗户，擦掉雾' : '擦一擦窗上的雾'} count={wipeProgress} goal={3} gesture={inClassroom ? 'tap' : 'across'} />}
       {currentStep === 1 && <PictureHint label="叫醒三只黄鹂" count={birdsAwake.filter(Boolean).length} goal={3} />}
       {currentStep === 2 && <PictureHint label="点两下雨云" count={rainTaps} goal={2} />}
       {currentStep === 3 && <PictureHint label="轻点三下桃花枝" count={petalShakes} goal={3} />}
