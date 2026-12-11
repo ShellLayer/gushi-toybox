@@ -122,6 +122,20 @@ async def album(browser, base, official):
         assert next(p for p in state["placedStickers"] if p["instanceId"] == "my-carp")["x"] == 255
         await page.reload()
         await expect(button(page, "画中的山中人家")).to_have_count(2)
+        await button(page, "收起多贴的山中人家").tap()
+        await expect(button(page, "画中的山中人家")).to_have_count(1)
+        before_puzzle = await page.evaluate("localStorage.gushi_toybox_v1")
+        await button(page, "贴回画里").tap()
+        await button(page, "山中人家").tap()
+        await button(page, "霜叶画印的影子").tap()
+        await expect(page.locator(".garden-prompt")).to_contain_text("再看看")
+        await button(page, "山中人家的影子").tap()
+        await expect(button(page, "山中人家已贴好")).to_be_disabled()
+        await button(page, "霜叶画印").tap()
+        await button(page, "霜叶画印的影子").tap()
+        await expect(button(page, "停止朗读")).to_be_visible(timeout=12_000)
+        assert await page.evaluate("localStorage.gushi_toybox_v1") == before_puzzle
+        print("PASS put away only the duplicate, solve the puzzle and preserve the layout", flush=True)
         await page.evaluate("""() => { const s=JSON.parse(localStorage.gushi_toybox_v1);
           s.unlockedStickers=[];s.placedStickers=[];localStorage.gushi_toybox_v1=JSON.stringify(s); }""")
         await page.reload()

@@ -2,7 +2,7 @@
 import argparse
 import asyncio
 from playwright.async_api import async_playwright, expect
-from test_regressions import MOBILE, button
+from test_regressions import DELAYED_MIC, MOBILE, button
 
 MONITOR = """
 window.takes = [];
@@ -71,6 +71,7 @@ async def practice(browser, base, offline):
 async def picture(browser, base):
     async with await browser.new_context(**MOBILE) as ctx:
         await ctx.add_init_script(MONITOR)
+        await ctx.add_init_script(DELAYED_MIC)
         await ctx.add_init_script("Object.defineProperty(navigator,'onLine',{get:()=>false})")
         page = await ctx.new_page()
         await page.goto(base + "?poem=xiaochi")
@@ -87,6 +88,17 @@ async def picture(browser, base):
         await expect(page.locator(".poem-reading-focus")).to_be_visible()
         await expect(page.locator(".mic-stage")).to_be_visible(timeout=15_000)
         print("PASS picture choice, retry and read-along focus", flush=True)
+        await page.wait_for_function("typeof allowMic === 'function'")
+        await page.evaluate("allowMic()")
+        await page.wait_for_function("testRecorders[0]?.state === 'recording'")
+        await button(page, "再听一遍古诗").tap()
+        await page.wait_for_function("testRecorders[0].state === 'paused' && !testStreams[0].getAudioTracks()[0].enabled")
+        await button(page, "停止示范朗读").tap()
+        await page.wait_for_function("testRecorders[0].state === 'recording' && testStreams[0].getAudioTracks()[0].enabled")
+        assert await page.evaluate("testRecorders.length === 1")
+        await button(page, "返回选诗").tap()
+        await page.wait_for_function("testStreams[0].getAudioTracks()[0].readyState === 'ended'")
+        print("PASS example pauses the microphone, resumes the same take and releases it on exit", flush=True)
 
 
 async def delayed(browser, base):
