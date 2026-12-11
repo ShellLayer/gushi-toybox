@@ -39,6 +39,15 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Prepare native UI tests
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 2 --connect-timeout 15 --max-time 90 \
+            -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          xcodegen/bin/xcodegen --version
       - name: Boot an iPhone
         run: |
           udid=$(python3 - <<'PY'
@@ -54,8 +63,6 @@ jobs:
           echo "IPHONE_UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
-      - name: Prepare native UI tests
-        run: command -v xcodegen || brew install xcodegen
       - run: npm ci && npm run build
       - name: Check local recordings and spoken quizzes in Mobile Safari
         run: python3 scripts/test_ios_audio.py
