@@ -132,11 +132,16 @@ interface RoundProps {
 
 function pairFor(ids: StickerId[], index: number): StickerId[] {
   const right = ids[index];
-  // Place opposite directions side by side. Otherwise pick a visually different picture.
-  const opposite: Partial<Record<StickerId, StickerId>> = {
+  // The same fish appears in five drawings. Contrast its position only when the poem names a direction.
+  const contrast: Partial<Record<StickerId, StickerId>> = {
+    red_carp: 'lotus_boat', lotus_leaf: 'lotus_boat', lotus_boat: 'red_carp',
     fish_east: 'fish_west', fish_west: 'fish_east', fish_north: 'fish_south', fish_south: 'fish_north',
+    goose: 'white_feather', singing_goose: 'lotus_flower',
+    wangtianmenshan_companion: 'wangtianmenshan_stamp', green_banks: 'river_bend',
+    tixilinbi_stamp: 'tixilinbi_companion', near_far: 'mist_mountain',
+    mujiangyin_stamp: 'mujiangyin_companion', pearl_dew: 'two_colors',
   };
-  const other = opposite[right] ?? ids[(index + 1 + Math.floor(Math.random() * (ids.length - 1))) % ids.length];
+  const other = contrast[right] ?? ids[(index + 1 + Math.floor(Math.random() * (ids.length - 1))) % ids.length];
   return Math.random() < .5 ? [right, other] : [other, right];
 }
 
@@ -148,7 +153,14 @@ function GardenRound({ poem, kind, index, solved, retry, onChoose, onReplay }: R
   const board = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: StickerId; pointerId: number; x: number; y: number } | null>(null);
   const [ghost, setGhost] = useState<Point | null>(null);
+  const [hint, setHint] = useState(false);
   const isPuzzle = kind === 'place';
+
+  useEffect(() => {
+    if (solved || retry) return;
+    const timer = window.setTimeout(() => setHint(true), isPuzzle ? 6200 : 10500);
+    return () => window.clearTimeout(timer);
+  }, [isPuzzle, retry, solved]);
 
   function follow(event: PointerEvent<HTMLButtonElement>) {
     const start = drag.current;
@@ -192,7 +204,7 @@ function GardenRound({ poem, kind, index, solved, retry, onChoose, onReplay }: R
     </div>
     <div className="garden-choices" role="group" aria-label="选一张贴纸">
       {pair.map(id => <button type="button" key={id} aria-label={STICKERS[id].name}
-        data-sticker={id} data-help={retry && id === target} data-success={solved && id === target}
+        data-sticker={id} data-help={(retry || hint) && !solved && id === target} data-success={solved && id === target}
         disabled={solved || (retry && id !== target)}
         onPointerDown={event => {
           if (!isPuzzle || !event.isPrimary || event.button !== 0 || drag.current) return;

@@ -121,7 +121,7 @@
   .reward-stage .reward-actions button { width: min(230px, 100%); }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .mic-stage .mic-actions .toy-btn, .reward-stage .reward-actions .toy-btn { font-size: 14px; padding: 7px 10px; min-height: 40px; }
+  .mic-stage .mic-actions .toy-btn, .reward-stage .reward-actions .toy-btn { font-size: 14px; padding: 7px 10px; min-height: 44px; }
   .mic-stage .mic-toolbar { padding-top: 6px; }
   .mic-toolbar .mic-heading { padding: 4px 5px; }
   .mic-heading .poem-verses { gap: 0; }
