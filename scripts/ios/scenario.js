@@ -67,6 +67,15 @@
         await wait(() => seen.length === 8 && button('听全诗'), 'Replay after the end');
         if (starts !== 2 || seen.slice(4).join('') !== seen.slice(0, 4).join('')) throw Error('Replay cues: ' + seen);
         await report('Safari heard one continuous take with four highlighted verses across two taps');
+        button('返回选诗').click();
+        await tap('听《江南》');
+        await tap('听备用朗读');
+        await wait(() => document.querySelector('.reading-verses [aria-current]')?.textContent === '江南可采莲，', 'Cover playback');
+        await tap('逐句跟读');
+        await wait(() => button('下一句') && document.querySelector('.reading-hint')?.textContent.includes('轮到你'), 'First echo turn');
+        await tap('下一句');
+        await wait(() => button('下一句') && document.querySelector('.reading-verses [aria-current]')?.textContent === '莲叶何田田。', 'Second echo turn');
+        await report('Safari opened the cover, heard the backup, and waited after each of the two opening verses');
         await report('PASS');
       } finally { clearInterval(sample); HTMLMediaElement.prototype.play = play; }
       return;

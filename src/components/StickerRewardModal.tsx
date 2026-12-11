@@ -1,12 +1,13 @@
-import { artworkUrl } from '../utils/assetUrls';
-import React, { useEffect, useRef } from 'react';
-import { Home, Sparkles } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Home, Flower2 } from 'lucide-react';
 import { POEMS, STICKERS } from '../data/poems';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
 import type { PoemId, StickerId } from '../types';
+import { artworkUrl } from '../utils/assetUrls';
 import { ParticleCanvas, type ParticleCanvasHandle } from './ParticleCanvas';
 import { StickerArt } from './StickerArt';
+import './RecitationFinish.css';
 
 interface StickerRewardModalProps {
   poemId: PoemId;
@@ -15,115 +16,47 @@ interface StickerRewardModalProps {
   onBackHome: () => void;
 }
 
-export const StickerRewardModal: React.FC<StickerRewardModalProps> = ({
-  poemId,
-  newlyUnlocked,
-  onGoGarden,
-  onBackHome,
-}) => {
+export function StickerRewardModal({ poemId, newlyUnlocked, onGoGarden, onBackHome }: StickerRewardModalProps) {
   const poem = POEMS[poemId];
-  const particlesRef = useRef<ParticleCanvasHandle | null>(null);
+  const particles = useRef<ParticleCanvasHandle>(null);
+  const newStickers = newlyUnlocked.length > 0;
 
   useEffect(() => {
     soundEngine.playCelebration();
-    particlesRef.current?.spawnConfetti(500, 260, 46);
-    void voiceManager.speak('sticker_unlock');
-  }, []);
+    particles.current?.spawnConfetti(500, 260, 36);
+    void voiceManager.speak(newStickers ? 'sticker_unlock' : 'sticker_repeat');
+    return () => voiceManager.stopSpeech();
+  }, [newStickers]);
+
+  function openGarden() {
+    soundEngine.unlockAudio();
+    soundEngine.playPentatonicNote();
+    onGoGarden();
+  }
 
   return (
-    <div
-      className="reward-stage"
-      style={{
-        background: `linear-gradient(#fff6e077, #eee2cd77), url("${artworkUrl(poemId)}") center / cover`,
-      }}
-    >
-      <div className="paper-card reward-card anim-pop">
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            background: '#FCE6DF',
-            color: '#D9533F',
-            padding: '6px 16px',
-            borderRadius: 999,
-            fontSize: 16,
-            fontWeight: 800,
-            marginBottom: 10,
-          }}
-        >
-          <Sparkles size={18} />
-          <span>
-            {newlyUnlocked.length > 0
-              ? `解锁《${poem.title}》新贴纸啦！`
-              : `又玩完一遍《${poem.title}》，获得小红花！`}
-          </span>
-        </div>
-
+    <div className="reward-stage" style={{ backgroundImage: `linear-gradient(#fff6e02e, #eee2cd47), url("${artworkUrl(poemId)}")` }}>
+      <section className="paper-card reward-card anim-pop" aria-labelledby="reward-heading">
+        <h2 id="reward-heading">《{poem.title}》</h2>
+        <p><Flower2 aria-hidden="true" />{newStickers ? '收到了新贴纸！' : '又读了一遍，获得一朵小红花！'}</p>
         <div className="reward-artwork">
-          {poem.rewardStickers.map((sid) => {
-            const def = STICKERS[sid];
-            return (
-              <div
-                key={sid}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-              >
-                <div className="anim-float">
-                  <StickerArt stickerId={sid} size={126} />
-                </div>
-                <span style={{ fontSize: 19, fontWeight: 800, color: '#4A3E35' }}>
-                  {def.name}
-                </span>
-              </div>
-            );
-          })}
+          {poem.rewardStickers.map(id =>
+            <button key={id} type="button" aria-label={`带${STICKERS[id].name}去百宝园`} onClick={openGarden}>
+              <StickerArt stickerId={id} size={126} />
+              <span>{STICKERS[id].name}</span>
+            </button>
+          )}
         </div>
-
         <div className="reward-actions">
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.unlockAudio();
-              soundEngine.playPentatonicNote();
-              onGoGarden();
-            }}
-            className="toy-btn"
-            style={{
-              background: '#5E9A78',
-              border: '3px solid #487D5F',
-              color: '#FFFDF7',
-            }}
-          >
-            <Sparkles size={22} />
-            <span>去百宝园贴一贴</span>
+          <button type="button" onClick={openGarden} className="toy-btn reward-garden">
+            <Flower2 /><span>去百宝园贴一贴</span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.unlockAudio();
-              soundEngine.playPentatonicNote(2);
-              onBackHome();
-            }}
-            className="toy-btn"
-            style={{
-              background: '#F5CE5B',
-              border: '3px solid #E1B334',
-              color: '#4A3E35',
-            }}
-          >
-            <Home size={22} />
-            <span>回去选诗</span>
+          <button type="button" onClick={onBackHome} className="toy-btn reward-home">
+            <Home /><span>回去选诗</span>
           </button>
         </div>
-      </div>
-
-      <ParticleCanvas ref={particlesRef} />
+      </section>
+      <ParticleCanvas ref={particles} />
     </div>
   );
-};
+}

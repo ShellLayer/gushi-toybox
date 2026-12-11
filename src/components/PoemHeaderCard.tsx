@@ -6,6 +6,7 @@ import type { PoemConfig } from '../types';
 interface PoemHeaderCardProps {
   poem: PoemConfig;
   step: number;
+  usingBackup: boolean;
   onBackHome: () => void;
   onReplayAudio: () => void;
 }
@@ -23,14 +24,16 @@ export function PoemVerses({ poem, waitingVerse = -1 }: { poem: PoemConfig; wait
   );
 }
 
-export function PoemHeaderCard({ poem, step, onBackHome, onReplayAudio }: PoemHeaderCardProps) {
+export function PoemHeaderCard({ poem, step, usingBackup, onBackHome, onReplayAudio }: PoemHeaderCardProps) {
   const waitingVerse = step < poem.lines.length
     ? poem.lines.slice(0, step).reduce((total, line) => total + line.verses.length, 0) : -1;
   return (
     <header className="poem-header">
       <button className="poem-tool" type="button" aria-label="返回选诗" onClick={onBackHome}><Home /></button>
       <div className="poem-scroll">
-        <div className="poem-byline"><strong>{poem.title}</strong><small>{poem.dynastyAuthor}</small></div>
+        <div className="poem-byline"><strong>{poem.title}</strong>
+          <small>{poem.dynastyAuthor}{usingBackup && <span role="status"> · 备用朗读</span>}</small>
+        </div>
         <PoemVerses poem={poem} waitingVerse={waitingVerse} />
       </div>
       <button className="poem-tool poem-replay" type="button" aria-label="再听一遍" onClick={onReplayAudio}><Volume2 /></button>

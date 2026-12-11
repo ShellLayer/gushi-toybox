@@ -275,3 +275,44 @@
     transition: none !important;
   }
 }
+
+.illustrated-poem__target:disabled { pointer-events: none; opacity: .35; }
+.illustrated-poem__target:disabled::after { animation: none; opacity: 0; }
+.poem-search-mode {
+  display: inline-flex; align-items: center; flex: none; gap: 5px; min-height: 40px;
+  color: #fff9ea; background: #365b48; font-size: clamp(14px,1.35cqw,18px); line-height: 1.1; font-weight: 600;
+  font-family: inherit; border: 0; border-radius: 7px; padding: 6px 12px;
+  cursor: pointer; pointer-events: auto;
+}
+.poem-search-mode[aria-pressed="true"] { background: #854532; }
+.illustrated-poem__caption .poem-search-mode svg { color: inherit; }
+.illustrated-poem__caption:has(button) { padding: 5px 6px 5px 15px; gap: 10px; }
+.illustrated-poem__target .gesture-direction {
+  --dx: 0px; --dy: 0px; position: absolute; width: 26px; height: 26px; stroke-width: 2.8;
+  color: #fff9e7; filter: drop-shadow(0 1px 2px #463821); pointer-events: none;
+  animation: gesture-demo 2.2s ease-in-out infinite;
+}
+.illustrated-poem__target[data-gesture="up"] .gesture-direction { --dy: -22px; }
+.illustrated-poem__target[data-gesture="down"] .gesture-direction { --dy: 22px; }
+.illustrated-poem__target[data-gesture="right"] .gesture-direction { --dx: 22px; }
+.illustrated-poem__target[data-gesture="across"] .gesture-direction { --dx: 19px; }
+@keyframes gesture-demo {
+  0%, 30% { opacity: 0; transform: translate(calc(-.4 * var(--dx)),calc(-.4 * var(--dy))); }
+  42% { opacity: 1; }
+  83%, 100% { opacity: 0; transform: translate(var(--dx),var(--dy)); }
+}
+.poem-reading-focus {
+  position: absolute; z-index: 2; transform: translate(-50%,-50%); pointer-events: none;
+  border-radius: 50%; width: clamp(54px,12%,145px); aspect-ratio: 1;
+  border: 2px solid #fff8d6d9; box-shadow: 0 0 16px #fffadd, inset 0 0 14px #fff6c780;
+  transition: left .48s ease, top .48s ease;
+}
+@media (orientation: portrait) {
+  .poem-reading-focus { grid-area: picture; }
+  .illustrated-poem__caption:has(button) { justify-content: space-between; padding: 9px 12px; }
+  .poem-search-mode { min-height: 44px; font-size: 14px; }
+}
+@media (max-width: 360px) {
+  .illustrated-poem__caption:has(button) { font-size: 14px; gap: 6px; }
+  .poem-search-mode { padding-inline: 8px; }
+}

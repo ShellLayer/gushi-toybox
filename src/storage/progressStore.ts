@@ -165,12 +165,18 @@ export function updateEyeCareSettings(
 export function updatePlacedStickers(
   prev: ProgressState,
   item: PlacedSticker,
-  action: 'add' | 'move',
+  action: 'add' | 'move' | 'remove',
 ): ProgressState {
   if (!prev.unlockedStickers.includes(item.stickerId)) return prev;
   if (action === 'move') return { ...prev, placedStickers: prev.placedStickers.map(
     p => p.instanceId === item.instanceId ? { ...p, x: item.x, y: item.y } : p) };
-  if (prev.placedStickers.filter(p => p.stickerId === item.stickerId).length >= 2) return prev;
+  const copies = prev.placedStickers.filter(p => p.stickerId === item.stickerId);
+  if (action === 'remove') {
+    // A second tab may already have put this copy away. Keep the original sticker on the page.
+    if (!copies.slice(1).some(copy => copy.instanceId === item.instanceId)) return prev;
+    return { ...prev, placedStickers: prev.placedStickers.filter(p => p.instanceId !== item.instanceId) };
+  }
+  if (copies.length >= 2 || prev.placedStickers.some(p => p.instanceId === item.instanceId)) return prev;
   return { ...prev, placedStickers: [...prev.placedStickers, item] };
 }
 

@@ -1,5 +1,5 @@
 import { GRADES, GRADE_LABELS } from '../types';
-import { artworkUrl } from '../utils/assetUrls';
+import { artworkUrl, coverUrl } from '../utils/assetUrls';
 import React, { useState } from 'react';
 import { ReadingDialog } from './ReadingDialog';
 import { ArrowUpRight, BookOpen, Check, ChevronRight, Flower2, Headphones, LockKeyhole, Volume2 } from 'lucide-react';
@@ -24,7 +24,7 @@ interface HomeMapProps {
 export const HomeMap: React.FC<HomeMapProps> = ({
   grade, onSelectGrade, progress, onSelectPoem, onOpenGarden, onOpenLibrary, onOpenParentGate,
 }) => {
-  const [listening, setListening] = useState(false);
+  const [listening, setListening] = useState<{ poemId: PoemId; autoplay: boolean } | null>(null);
   const poems = POEM_LIST.filter((poem) => poem.grade === grade);
   const nextPoem = poems.find((poem) => !progress.completedPoems.includes(poem.id)) ?? poems[0];
   const startPoem = (id: PoemId) => {
@@ -39,7 +39,7 @@ export const HomeMap: React.FC<HomeMapProps> = ({
         <header className="library-top">
           <span className="library-series"><BookOpen size={17} aria-hidden="true" />小学语文 · 有声绘本</span>
           <div className="library-tools">
-            <button type="button" onClick={() => setListening(true)}><Headphones size={16} /><span>听示范</span></button>
+            <button type="button" onClick={() => setListening({ poemId: nextPoem.id, autoplay: false })}><Headphones size={16} /><span>听示范</span></button>
             <button className="library-welcome" type="button" aria-label="播放欢迎语音" onClick={() => {
               soundEngine.unlockAudio();
               void voiceManager.speak('welcome');
@@ -51,7 +51,7 @@ export const HomeMap: React.FC<HomeMapProps> = ({
           <h1 id="library-title">古诗小乐园</h1>
           <p>{progress.flowerCount > 0
             ? `已读 ${progress.completedPoems.length} / ${POEM_LIST.length} 首 · 小红花 ${progress.flowerCount} 朵`
-            : '听诗句，点一点画中的景物。'}</p>
+            : '点画入诗，点小喇叭听朗读。'}</p>
           <div className="home-reading-actions">
             <button className="library-read" type="button" onClick={onOpenLibrary}>
               <Headphones size={18} />课本诵读<ChevronRight size={17} />
@@ -78,21 +78,28 @@ export const HomeMap: React.FC<HomeMapProps> = ({
         </div>
         <div className="library-books" style={{ '--book-count': poems.length } as React.CSSProperties}>
           {poems.map((poem) => (
-            <button className="poem-book" key={poem.id} type="button" onClick={() => startPoem(poem.id)}
-              aria-label={`进入《${poem.title}》`}>
-              <span className="book-picture">
-                <img src={artworkUrl(poem.id)} alt="" />
-                {progress.completedPoems.includes(poem.id) && (
-                  <span className="book-complete" aria-label="已读"><Check size={14} /></span>
-                )}
-              </span>
-              <span className="book-title">{poem.title}<ArrowUpRight size={15} /></span>
-              <span className="book-meta">{poem.dynastyAuthor} <i /> {poem.semester}</span>
-            </button>
+            <article className="book-entry" key={poem.id}>
+              <button className="poem-book" type="button" onClick={() => startPoem(poem.id)}
+                aria-label={`进入《${poem.title}》`}>
+                <span className="book-picture">
+                  <img src={coverUrl(poem.id)} alt="" />
+                  {progress.completedPoems.includes(poem.id) && (
+                    <span className="book-complete" aria-label="已读"><Check size={14} /></span>
+                  )}
+                </span>
+                <span className="book-title">{poem.title}<ArrowUpRight size={15} /></span>
+                <span className="book-meta">{poem.dynastyAuthor} <i /> {poem.semester}</span>
+              </button>
+              <button className="book-listen" type="button" aria-label={`听《${poem.title}》`}
+                onClick={() => {
+                  soundEngine.unlockAudio();
+                  setListening({ poemId: poem.id, autoplay: true });
+                }}><Volume2 size={20} aria-hidden="true" /></button>
+            </article>
           ))}
         </div>
       </section>
-      {listening && <ReadingDialog initialPoem={nextPoem.id} onClose={() => setListening(false)} />}
+      {listening && <ReadingDialog initialPoem={listening.poemId} autoplay={listening.autoplay} onClose={() => setListening(null)} />}
     </main>
   );
 };

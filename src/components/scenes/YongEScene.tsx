@@ -1,3 +1,4 @@
+import { PictureHint, activateWithKey } from './PictureHint';
 import { PaintedMotif } from '../StickerArt';
 import { artworkUrl } from '../../utils/assetUrls';
 import { useSceneNarration } from './useSceneNarration';
@@ -88,16 +89,12 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
         isTransitioningRef.current = true;
         soundEngine.playCelebration();
         particlesRef.current?.spawnConfetti(500, 260, 34);
-        await voiceManager.speak('yonge_full');
-        if (mountedRef.current) {
-          onPoemFinish();
-        }
       }
     },
-    [cancelHint, onAdvanceStep, onPoemFinish],
+    [cancelHint, onAdvanceStep],
   );
 
-  const handleReedClick = (e: React.PointerEvent, idx: 0 | 1 | 2, x: number, y: number) => {
+  const handleReedClick = (e: React.SyntheticEvent, idx: 0 | 1 | 2, x: number, y: number) => {
     e.stopPropagation();
     soundEngine.unlockAudio();
     resetIdleTimer();
@@ -147,6 +144,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
       soundEngine.playGooseHonk();
       return;
     }
+    e.currentTarget.setPointerCapture(e.pointerId);
     neckStartRef.current = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
   };
 
@@ -294,6 +292,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
         onPointerDown={handlePondPointerDown}
         onPointerMove={handlePondPointerMove}
         onPointerUp={handlePondPointerUp}
+        onPointerCancel={handlePondPointerUp}
       >
         <image href={artworkUrl('yonge')} width="1000" height="625" preserveAspectRatio="xMidYMid slice" pointerEvents="none" />
 
@@ -384,6 +383,8 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
 
             <g
               className="clickable-target"
+              role="button" tabIndex={currentStep === 3 ? 0 : -1} aria-label="点白鹅的红掌"
+              onKeyDown={e => { if (activateWithKey(e)) handleFootPaddle(leadGooseX, 490); }}
               style={{ pointerEvents: currentStep === 3 ? 'auto' : 'none' }}
               onPointerDown={(e) => {
                 e.stopPropagation();
@@ -410,9 +411,12 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
             <g
               className="clickable-target"
               style={{ pointerEvents: currentStep === 1 ? 'auto' : 'none' }}
+              role="button" tabIndex={currentStep === 1 ? 0 : -1} aria-label="轻抚白鹅的长颈"
+              onKeyDown={e => { if (activateWithKey(e)) triggerSing(); }}
               onPointerDown={handleNeckPointerDown}
               onPointerMove={handleNeckPointerMove}
               onPointerUp={handleNeckPointerUp}
+              onPointerCancel={() => { neckStartRef.current = null; }}
             >
               <circle cx="-30" cy="-42" r="74" fill="transparent" />
               {currentStep === 1 && !singing && (
@@ -445,6 +449,9 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
               transform={`translate(${x}, ${y})`}
               className="clickable-target"
               style={{ pointerEvents: currentStep === 0 && !opened ? 'auto' : 'none' }}
+              role="button" tabIndex={currentStep === 0 && !opened ? 0 : -1}
+              aria-label={`拨开第${idx + 1}丛芦苇`}
+              onKeyDown={e => { if (activateWithKey(e)) handleReedClick(e, idx, x, y); }}
               onPointerDown={(e) => handleReedClick(e, idx, x, y)}
             >
               <circle cx="0" cy="-10" r="68" fill="transparent" />
@@ -486,37 +493,8 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
           </g>
         ))}
 
-        {/* Step 2 visual progress indicator (purely graphical water drops) */}
-        {currentStep === 2 && (
-          <g transform="translate(500, 575)" style={{ pointerEvents: 'none' }}>
-            <rect x="-110" y="-10" width="220" height="18" rx="9" fill="#FFFDF7" opacity="0.72" />
-            <rect
-              x="-106"
-              y="-6"
-              width={(212 * floatProgress) / 180}
-              height="10"
-              rx="5"
-              fill="#F5CE5B"
-            />
-          </g>
-        )}
-
-        {/* Step 3 visual paddle indicators (3 friendly lotus stars) */}
-        {currentStep === 3 && (
-          <g transform="translate(500, 575)" style={{ pointerEvents: 'none' }}>
-            {[0, 1, 2].map((i) => (
-              <circle
-                key={i}
-                cx={(i - 1) * 38}
-                cy="0"
-                r="11"
-                fill={i < paddleCount ? '#E56B55' : 'rgba(255,253,247,0.7)'}
-                stroke="#FFFDF7"
-                strokeWidth="3"
-              />
-            ))}
-          </g>
-        )}
+        {currentStep === 2 && <rect x="150" y="450" width="660" height="90" fill="transparent" role="button"
+          tabIndex={0} aria-label="划动池水" onKeyDown={e => { if (activateWithKey(e)) addFloatProgress(64, 500, 490); }} />}
 
         <IdleHintHand
           visible={idleVisible && currentStep < 4}
@@ -527,6 +505,10 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
       </svg>
 
       <ParticleCanvas ref={particlesRef} />
+      {currentStep === 0 && <PictureHint label="拨开芦苇，找三只白鹅" count={reedsFound.filter(Boolean).length} goal={3} />}
+      {currentStep === 1 && <PictureHint label="向上摸一摸白鹅的长颈" gesture="up" />}
+      {currentStep === 2 && <PictureHint label="划一划水面" count={Math.floor(floatProgress / 60)} goal={3} gesture="across" />}
+      {currentStep === 3 && <PictureHint label="轻拍三下红脚掌" count={paddleCount} goal={3} />}
     </div>
   );
 };

@@ -270,7 +270,7 @@ body,
 .poem-verses { display: flex; gap: 2px 4px; flex-wrap: wrap; justify-content: center; margin-top: 3px; }
 .poem-verses span { font-size: clamp(15px,1.8cqw,22px); padding: 2px 5px; border-radius: 4px; color: #736956; }
 .poem-verses [data-done="true"] { color: #4f745c; }
-.poem-verses [data-active="true"] { font-weight: 700; color: #d9533f; background: #f6e3cf; }
+.poem-verses [data-active="true"] { font-weight: 700; color: #9d3926; background: #f6e3cf; }
 @container (max-width: 720px) {
   .poem-header { inset: 7px 9px auto; }
   .poem-tool { width: clamp(35px,6.5cqw,44px); }
@@ -346,3 +346,30 @@ body,
 .quiz-setting input { width: 20px; height: 20px; accent-color: #395b46; }
 .quiz-setting span { font-size: 15px; font-weight: 700; }
 .quiz-setting small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; }
+
+.picture-hint {
+  position: absolute; z-index: 24; left: 50%; bottom: 2%; transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center; gap: 9px; pointer-events: none;
+  max-width: 95%; padding: 8px 14px; border: 1px solid #dfcca5; border-radius: 9px;
+  font: 600 clamp(14px,1.8cqw,20px)/1.35 "STKaiti","KaiTi","Songti SC",serif;
+  background: #fff9ebf5; color: #334d3d; white-space: nowrap;
+}
+.picture-hint > svg { color: #95543a; }
+.picture-steps { display: flex; gap: 5px; }
+.picture-steps i {
+  width: 15px; height: 15px; display: grid; place-items: center; border-radius: 50%;
+  background: #fffaf0; border: 1px solid #9b8863; color: white;
+}
+.picture-steps i[data-complete="true"] { background: #39725a; border-color: #39725a; }
+.poem-screen [role="button"]:focus-visible { outline: 3px solid #9a4329; outline-offset: 3px; }
+.stage-frame:has(.poem-screen) > .reading-notice { bottom: 66px; }
+@media (orientation: portrait) {
+  .poem-screen:has(.picture-hint) { padding-bottom: 48px; }
+  .picture-hint {
+    width: 100%; max-width: none; height: 48px; top: 100%; bottom: auto;
+    border-radius: 0; border-width: 1px 0 0; white-space: normal; font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-pop, .anim-bounce, .anim-sway, .anim-float, .anim-breathe { animation: none; }
+}

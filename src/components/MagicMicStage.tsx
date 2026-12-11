@@ -1,13 +1,16 @@
-import { artworkUrl } from '../utils/assetUrls';
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Gift, Home, Mic, Sparkles, Volume2 } from 'lucide-react';
-import { POEMS } from '../data/poems';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Gift, Hand, Home, Mic, Sparkles, Square, Volume2 } from 'lucide-react';
 import { playRecordedAudio, startMicSession, type MicSession } from '../audio/micController';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
+import { classroomMuted } from '../classroom';
+import { POEMS } from '../data/poems';
 import type { PoemId } from '../types';
+import { artworkUrl } from '../utils/assetUrls';
 import { ParticleCanvas, type ParticleCanvasHandle } from './ParticleCanvas';
 import { PoemVerses } from './PoemHeaderCard';
+import { PaintedMotif } from './StickerArt';
+import './RecitationFinish.css';
 
 interface MagicMicStageProps {
   poemId: PoemId;
@@ -15,332 +18,214 @@ interface MagicMicStageProps {
   onBackHome: () => void;
 }
 
-export const MagicMicStage: React.FC<MagicMicStageProps> = ({
-  poemId,
-  onFinishMic,
-  onBackHome,
-}) => {
+type Playback = 'example' | 'own' | 'fun';
+
+export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStageProps) {
   const poem = POEMS[poemId];
-  const particlesRef = useRef<ParticleCanvasHandle | null>(null);
-  const micSessionRef = useRef<MicSession | null>(null);
+  const particles = useRef<ParticleCanvasHandle>(null);
+  const mic = useRef<MicSession | null>(null);
   const micRequest = useRef<AbortController | null>(null);
-  const replayRequest = useRef<AbortController | null>(null);
-  const mountedRef = useRef(true);
-
-  const [bloom, setBloom] = useState(0); // 0..100
-  const [energy, setEnergy] = useState(0); // 0..1
-  const [micAvailable, setMicAvailable] = useState(true);
+  const playback = useRef<{ kind: Playback; controller: AbortController } | null>(null);
+  const [playing, setPlaying] = useState<Playback | null>(null);
+  const [listening, setListening] = useState(false);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
+  const [bloom, setBloom] = useState(0);
+  const [energy, setEnergy] = useState(0);
   const [finished, setFinished] = useState(false);
-
   const bloomRef = useRef(0);
   const finishedRef = useRef(false);
+  const lastSample = useRef(0);
+  const quietSince = useRef(0);
+  const voiceGoalMs = poem.lines.reduce((total, line) => total + line.verses.length, 0) * 1500;
 
-  const completeBloom = async () => {
+  function stopPlayback() {
+    playback.current?.controller.abort();
+    playback.current = null;
+    voiceManager.stopSpeech();
+    setPlaying(null);
+  }
+
+  function completeBloom() {
     if (finishedRef.current) return;
     finishedRef.current = true;
+    stopPlayback();
     setFinished(true);
     setBloom(100);
+    setEnergy(0);
 
-    const recording = micSessionRef.current?.stop();
-    micSessionRef.current = null;
+    const recording = mic.current?.stop();
+    mic.current = null;
     micRequest.current?.abort();
-    const blob = await recording;
-    if (!mountedRef.current) return;
-    if (blob) setRecordedBlob(blob);
+    void recording?.then(blob => { if (blob) setRecordedBlob(blob); });
 
     soundEngine.playCelebration();
-    particlesRef.current?.spawnConfetti(500, 290, 42);
+    particles.current?.spawnConfetti(500, 290, 42);
     void voiceManager.speak('mic_praise');
-  };
+  }
+
+  function hearVoice(level: number) {
+    if (finishedRef.current || playback.current || document.hidden) return;
+    const now = performance.now();
+    // Count voiced time, independent of screen refresh rate and microphone volume.
+    const elapsed = lastSample.current ? Math.min(100, now - lastSample.current) : 0;
+    lastSample.current = now;
+    setEnergy(level);
+    if (level > 0.08) {
+      quietSince.current = 0;
+      if (bloomRef.current >= 100) return;
+      const before = bloomRef.current;
+      bloomRef.current = Math.min(100, before + elapsed * 100 / voiceGoalMs);
+      setBloom(bloomRef.current);
+      if (Math.floor(before / 10) !== Math.floor(bloomRef.current / 10)) {
+        particles.current?.spawnSparkles(500, 320, '#f6cf72');
+      }
+    } else if (bloomRef.current >= 100) {
+      // Keep the recorder running through the final line and short breaths.
+      if (!quietSince.current) quietSince.current = now;
+      if (now - quietSince.current >= 2200) completeBloom();
+    }
+  }
+
+  async function listen() {
+    if (classroomMuted || document.hidden || finishedRef.current || playback.current) return;
+    lastSample.current = 0;
+    quietSince.current = 0;
+    if (micRequest.current) {
+      mic.current?.setPaused?.(false);
+      return;
+    }
+    const request = micRequest.current = new AbortController();
+    const session = await startMicSession(hearVoice, request.signal);
+    if (request.signal.aborted) return;
+    mic.current = session;
+    // Permission might have arrived after the child started listening to the example.
+    session.setPaused?.(!!playback.current || document.hidden);
+    setListening(session.supported);
+  }
 
   useEffect(() => {
-    mountedRef.current = true;
-    const request = micRequest.current = new AbortController();
-
-    void (async () => {
-      await voiceManager.speak('mic_invite');
-      if (request.signal.aborted || finishedRef.current) return;
-
-      const session = await startMicSession((lvl) => {
-        if (!mountedRef.current || finishedRef.current) return;
-        setEnergy(lvl);
-        if (lvl > 0.08) {
-          const next = Math.min(100, bloomRef.current + lvl * 1.45);
-          bloomRef.current = next;
-          setBloom(next);
-          if (Math.random() < 0.16) {
-            particlesRef.current?.spawnSparkles(
-              500 + (Math.random() - 0.5) * 140,
-              325 + (Math.random() - 0.5) * 100,
-              '#F5CE5B',
-            );
-          }
-          if (next >= 100) {
-            void completeBloom();
-          }
-        }
-      }, request.signal);
-
-      if (request.signal.aborted) return;
-
-      if (!session.supported) {
-        setMicAvailable(false);
-      } else {
-        micSessionRef.current = session;
-      }
-    })();
-
+    let active = true;
+    void voiceManager.speak('mic_invite').then(() => { if (active) void listen(); });
+    const onVisibility = () => {
+      if (document.hidden) {
+        stopPlayback();
+        mic.current?.setPaused?.(true);
+        setEnergy(0);
+      } else void listen();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      mountedRef.current = false;
-      request.abort();
-      replayRequest.current?.abort();
-      micSessionRef.current = null;
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibility);
+      micRequest.current?.abort();
+      micRequest.current = null;
+      mic.current = null;
+      playback.current?.controller.abort();
+      voiceManager.stopSpeech();
     };
   }, []);
 
-  const replayRecording = (blob: Blob, cutePitch: boolean) => {
-    replayRequest.current?.abort();
-    replayRequest.current = new AbortController();
-    void playRecordedAudio(blob, cutePitch, replayRequest.current.signal);
-  };
-
-  const handleTapLotus = () => {
+  async function togglePlayback(kind: Playback) {
     soundEngine.unlockAudio();
-    if (finishedRef.current) {
-      soundEngine.playPentatonicNote();
-      particlesRef.current?.spawnSparkles(500, 320, '#F29398');
+    const stopping = playback.current?.kind === kind;
+    stopPlayback();
+    if (stopping) {
+      void listen();
       return;
     }
+    const controller = new AbortController();
+    playback.current = { kind, controller };
+    mic.current?.setPaused?.(true);
+    setEnergy(0);
+    setPlaying(kind);
+    try {
+      if (kind === 'example') await voiceManager.speak(poem.fullVoiceKey);
+      else if (recordedBlob) await playRecordedAudio(recordedBlob, kind === 'fun', controller.signal);
+    } finally {
+      if (playback.current?.controller === controller && !controller.signal.aborted) {
+        playback.current = null;
+        setPlaying(null);
+        void listen();
+      }
+    }
+  }
 
-    soundEngine.playPentatonicNote(Math.floor(bloomRef.current / 20));
-    particlesRef.current?.spawnSparkles(500, 330, '#F5CE5B');
+  function tapLotus() {
+    if (finishedRef.current) return;
+    soundEngine.unlockAudio();
     const next = Math.min(100, bloomRef.current + 26);
     bloomRef.current = next;
     setBloom(next);
-    if (next >= 100) {
-      void completeBloom();
+    if (next >= 100) completeBloom();
+    else {
+      if (!playing && !listening) soundEngine.playPentatonicNote(Math.floor(next / 25));
+      particles.current?.spawnSparkles(500, 330, '#f5ce5b');
     }
-  };
+  }
 
-  const openRatio = bloom / 100;
-  const petalSpread = 12 + openRatio * 34;
-
+  const example = playing === 'example';
+  const full = bloom >= 100;
+  const caption = full ? '读完啦' : listening && !example ? '读给荷花听，或拍拍花朵' : '拍拍荷花，让它盛开';
   return (
-    <div
-      className="mic-stage"
-      style={{
-        background: `linear-gradient(#faf5e8b3, #f0f2dd9c), url("${artworkUrl(poemId)}") center / cover`,
-      }}
-    >
-      {/* Top Bar */}
-      <div className="mic-toolbar">
-        <button
-          type="button"
-          aria-label="返回选诗"
-          onClick={() => {
-            voiceManager.stopSpeech();
-            onBackHome();
-          }}
-          className="toy-btn"
-          style={{
-            background: '#FFFDF7',
-            border: '3px solid #E5D4B3',
-            color: '#5E9A78',
-          }}
-        >
-          <Home size={28} />
-        </button>
-
-        <div
-          className="mic-heading"
-          style={{
-            background: 'rgba(255, 253, 247, 0.94)',
-            border: '2.5px solid #E6D5B4',
-            borderRadius: 20,
-            textAlign: 'center',
-          }}
-        >
-          <div style={{ fontSize: 18, fontWeight: 800, color: '#4A3E35', marginBottom: 2 }}>
-            {poem.title}<span className="mic-heading__activity"> · 跟读魔法花</span>
-          </div>
+    <div className="mic-stage" style={{ backgroundImage: `linear-gradient(#fff6e52b,#fff9e65c), url("${artworkUrl(poemId)}")` }}>
+      <header className="mic-toolbar">
+        <button className="poem-tool" type="button" aria-label="返回选诗" onClick={onBackHome}><Home /></button>
+        <div className="mic-heading">
+          <h2>{poem.title}<span className="mic-heading__activity"> · 跟读魔法花</span></h2>
           <PoemVerses poem={poem} />
         </div>
+        <button className="poem-tool poem-replay" type="button" aria-label={example ? '停止示范朗读' : '再听一遍古诗'}
+          aria-pressed={example} disabled={classroomMuted} onClick={() => void togglePlayback('example')}>
+          {example ? <Square /> : <Volume2 />}
+        </button>
+      </header>
 
-        <button
-          type="button"
-          aria-label="再听一遍古诗"
-          onClick={() => {
-            soundEngine.unlockAudio();
-            void voiceManager.speak(poem.fullVoiceKey);
-          }}
-          className="toy-btn"
-          style={{
-            background: '#F5CE5B',
-            border: '3px solid #E5B93B',
-            color: '#4A3E35',
-          }}
-        >
-          <Volume2 size={28} />
+      <div className="mic-pond">
+        <button className="mic-flower" type="button" onClick={tapLotus} aria-label={full ? '荷花已盛开' : '拍拍荷花'}
+          disabled={finished}>
+          <svg viewBox="0 0 360 320" aria-hidden="true">
+            <circle cx="180" cy="160" r={111 + energy * 20} fill="#fff4c9" fillOpacity={0.36 + energy * 0.35} />
+            <circle className="mic-ring" cx="180" cy="160" r="128" stroke="#fffbea" />
+            {bloom > 0 && <circle className="mic-ring" cx="180" cy="160" r="128" stroke="#af5537" pathLength="100"
+              strokeDasharray={`${bloom} 100`} transform="rotate(-90 180 160)" />}
+            <g transform="translate(180 229) scale(1 .45)">
+              <PaintedMotif id="lotus_leaf" x={-96} y={-96} width={192} />
+            </g>
+            <PaintedMotif id="lotus_flower" x={112 - bloom * .32} y={98 - bloom * .62} width={136 + bloom * .64} />
+          </svg>
         </button>
       </div>
 
-      {/* Central Magic Lotus SVG */}
-      <svg viewBox="0 0 1000 625" className="stage-svg">
-        {/* Pond Cushion */}
-        <ellipse cx="500" cy="435" rx="220" ry="62" fill="#74C0BC" opacity="0.45" />
-        <ellipse cx="500" cy="422" rx="165" ry="44" fill="#5E9A78" />
-
-        {/* Dynamic Voice Energy Aura */}
-        {!finished && (
-          <circle
-            cx="500"
-            cy="335"
-            r={115 + energy * 48}
-            fill="#F5CE5B"
-            opacity={0.14 + energy * 0.25}
-          />
-        )}
-
-        {/* Blooming Magic Lotus */}
-        <g
-          transform={`translate(500, 355) scale(${0.86 + openRatio * 0.28})`}
-          className="clickable-target"
-          onClick={handleTapLotus}
-        >
-          <circle cx="0" cy="-20" r="145" fill="transparent" />
-
-          {/* Outer Rainbow Petals */}
-          {[-2, -1, 1, 2].map((dir) => (
-            <path
-              key={dir}
-              d="M0 30 Q-34 -42 0 -92 Q34 -42 0 30 Z"
-              fill={Math.abs(dir) === 2 ? '#F8C6CA' : '#F29398'}
-              stroke="#FFFDF7"
-              strokeWidth="2.5"
-              transform={`rotate(${dir * petalSpread})`}
-              style={{ transition: 'transform 0.14s ease-out' }}
-            />
-          ))}
-
-          {/* Inner Petals */}
-          {[-1, 0, 1].map((dir) => (
-            <path
-              key={dir}
-              d="M0 30 Q-28 -48 0 -106 Q28 -48 0 30 Z"
-              fill={dir === 0 ? '#F7A8B0' : '#F6B6BC'}
-              stroke="#FFFDF7"
-              strokeWidth="2.5"
-              transform={`rotate(${dir * (petalSpread * 0.5)})`}
-              style={{ transition: 'transform 0.14s ease-out' }}
-            />
-          ))}
-
-          {/* Golden Center */}
-          <circle
-            cx="0"
-            cy="-16"
-            r={16 + openRatio * 12}
-            fill="#F5CE5B"
-            stroke="#FFFDF7"
-            strokeWidth="3"
-          />
-        </g>
-
-        {/* Progress Bar Ring/Pill below Lotus */}
-        {!finished && (
-          <g transform="translate(500, 500)">
-            <rect x="-140" y="-12" width="280" height="22" rx="11" fill="#FFFDF7" stroke="#DFCCA8" strokeWidth="3" />
-            <rect
-              x="-135"
-              y="-7"
-              width={(270 * bloom) / 100}
-              height="12"
-              rx="6"
-              fill="#F29398"
-            />
-          </g>
-        )}
-      </svg>
-
-      {/* Bottom Interactive Controls */}
       <div className="mic-actions">
         {!finished ? (
-          <button
-            type="button"
-            onClick={handleTapLotus}
-            className="toy-btn mic-bloom"
-            style={{
-              background: '#F29398',
-              border: '3px solid #DF787E',
-              color: '#FFFDF7',
-            }}
-          >
-            <Mic size={24} />
-            <span>{micAvailable ? '对着花朵读诗（或拍拍花朵）' : '拍拍魔法荷花让它盛开'}</span>
+          <button type="button" onClick={tapLotus} className="toy-btn mic-bloom">
+            {full ? <Check /> : listening && !example ? <Mic /> : <Hand />}<span>{caption}</span>
           </button>
         ) : (
           <>
             {recordedBlob && (
               <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.unlockAudio();
-                    replayRecording(recordedBlob, false);
-                  }}
-                  className="toy-btn"
-                  style={{
-                    background: '#5E9A78',
-                    border: '3px solid #4A8061',
-                    color: '#FFFDF7',
-                  }}
-                >
-                  <Volume2 size={22} />
-                  <span>听我的原声</span>
+                <button type="button" aria-pressed={playing === 'own'} className="toy-btn mic-own"
+                  onClick={() => void togglePlayback('own')}>
+                  {playing === 'own' ? <Square /> : <Volume2 />}<span>{playing === 'own' ? '停止原声' : '听我的原声'}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.unlockAudio();
-                    replayRecording(recordedBlob, true);
-                  }}
-                  className="toy-btn"
-                  style={{
-                    background: '#F5CE5B',
-                    border: '3px solid #E1B334',
-                    color: '#4A3E35',
-                  }}
-                >
-                  <Sparkles size={22} color="#E56B55" />
-                  <span>趣味变声</span>
+                <button type="button" aria-pressed={playing === 'fun'} className="toy-btn mic-fun"
+                  onClick={() => void togglePlayback('fun')}>
+                  {playing === 'fun' ? <Square /> : <Sparkles />}<span>{playing === 'fun' ? '停止变声' : '趣味变声'}</span>
                 </button>
               </>
             )}
-
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.unlockAudio();
-                soundEngine.playCelebration();
-                onFinishMic();
-              }}
-              className="toy-btn mic-claim"
-              style={{
-                background: '#E56B55',
-                border: '3px solid #C84F3A',
-                color: '#FFFDF7',
-              }}
-            >
-              <Gift className="anim-bounce" size={24} />
-              <span>去领古诗贴纸</span>
-              <ArrowRight size={22} />
+            <button type="button" className="toy-btn mic-claim" onClick={() => {
+              stopPlayback();
+              soundEngine.unlockAudio();
+              onFinishMic();
+            }}>
+              <Gift /><span>去领古诗贴纸</span>
             </button>
           </>
         )}
       </div>
-
-      <ParticleCanvas ref={particlesRef} />
+      <ParticleCanvas ref={particles} />
     </div>
   );
-};
+}

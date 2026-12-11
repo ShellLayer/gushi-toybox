@@ -1,7 +1,7 @@
 import { verseInRecording } from '../audio/poemTiming';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Ear, ExternalLink, Eye, Headphones, Leaf, List, Pause, Play, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Ear, ExternalLink, Eye, Headphones, Leaf, List, Pause, Play, RotateCcw, Search, Volume2 } from 'lucide-react';
 import { LIBRARY, auxiliaryClip, readingLines, recording } from '../data/library';
 import { BOOK_GRADES, ENTRY_KINDS, entryKey, type BookGrade, type LibraryEntry } from '../data/libraryTypes';
 import { GRADES, type PoemId, type ReadingClip } from '../types';
@@ -12,7 +12,8 @@ import { decodeRecording } from '../audio/localRecording';
 import { startMicSession, type MicSession } from '../audio/micController';
 import { readingFailureMessage, type ReadingFailure } from '../audio/textbookPlayer';
 import { POEMS } from '../data/poems';
-import { artworkUrl } from '../utils/assetUrls';
+import voiceCues from '../data/voiceCues.json';
+import { artworkUrl, coverUrl } from '../utils/assetUrls';
 import { deleteParentVoice, saveParentVoice, saveReadingRange, type ReadingRange } from '../storage/parentVoiceDb';
 import { useDeviceRecordings, type DeviceRecording, type ReadingKey } from '../storage/useDeviceRecording';
 import './RecitationLibrary.css';
@@ -28,18 +29,27 @@ type Props = {
 const fileKeyFor = (item: LibraryEntry): ReadingKey => `reading/${entryKey(item)}`;
 const passageKeyFor = (item: LibraryEntry): ReadingKey => `${fileKeyFor(item)}/passage`;
 
+const searchable = (text: string) => text.replace(/[\s，。！？、；：“”《》（）()·,.?!]+/gu, '');
+
 export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise }: Props) {
   const params = new URLSearchParams(window.location.search);
   const term = params.get('term') === '下' ? '下' : '上';
   const [kind, setKind] = useState<'全部' | LibraryEntry['kind']>('全部');
   const [query, setQuery] = useState('');
   const key = params.get('entry');
-  const openDetail = key !== null;
+  const [lastEntry, setLastEntry] = useState(key);
+  const [shelfPlaying, setShelfPlaying] = useState(false);
   const valid = LIBRARY.filter(item => item.grade === grade && item.term === term);
+  const search = searchable(query);
   const list = valid.filter(item => (kind === '全部' || item.kind === kind)
-    && (item.title + item.location + (item.scope ?? '')).includes(query.trim()));
-  const selected = valid.find(item => entryKey(item) === key) ?? list[0];
+    && (!search || [item.title, item.location, item.scope ?? '', readingLines(item).join('')]
+      .some(field => searchable(field).includes(search))));
+  const requested = valid.find(item => entryKey(item) === key);
+  const openDetail = !!requested;
+  const selected = requested ?? list.find(item => entryKey(item) === lastEntry) ?? list[0];
+  const selectedIndex = list.indexOf(selected);
   const detailRef = useRef<HTMLElement>(null);
+  const indexRef = useRef<HTMLDivElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const firstAudio = list.find(item => recording(item).type === 'official') ?? list.find(item => item.audioSrc || readingLines(item).length) ?? list[0];
   const [audioRevision, setAudioRevision] = useState(0);
@@ -51,23 +61,36 @@ export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise
   const selectedDevice = selected && (shelfFiles?.get(fileKeyFor(selected)) ?? otherFiles?.get(fileKeyFor(selected)));
   const pendingPlay = useRef<string | null>(null);
   useEffect(() => {
-    if (pendingPlay.current === key && playRef.current && !playRef.current.disabled && pendingPlay.current !== null) {
+    if (pendingPlay.current !== key) pendingPlay.current = null;
+    if (pendingPlay.current && playRef.current && !playRef.current.disabled) {
       pendingPlay.current = null;
       playRef.current.click();
     }
-  }, [key, shelfFiles]);
+  }, [key, shelfFiles, selectedDevice]);
+  useEffect(() => {
+    indexRef.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [selected, openDetail]);
   function reset(newTerm: LibraryEntry['term'], newGrade = grade) {
     pendingPlay.current = null;
+    setLastEntry(null);
     voiceManager.stopSpeech();
+    indexRef.current?.scrollTo(0, 0);
+    detailRef.current?.scrollTo(0, 0);
     navigate({ grade: String(newGrade), term: newTerm, entry: null }, 'replace');
   }
   function select(item: LibraryEntry) {
     pendingPlay.current = null;
     const id = entryKey(item);
+    setLastEntry(id);
     navigate({ term: item.term, entry: id }, openDetail ? 'replace' : 'push');
     requestAnimationFrame(() => { detailRef.current?.scrollTo(0, 0); detailRef.current?.focus({ preventScroll: true }); });
   }
   function selectAndPlay(item: LibraryEntry) {
+    soundEngine.unlockAudio();
+    if (item === selected && shelfPlaying) {
+      playRef.current?.click();
+      return;
+    }
     flushSync(() => select(item));
     if (playRef.current && !playRef.current.disabled) playRef.current.click();
     else pendingPlay.current = entryKey(item);
@@ -87,26 +110,40 @@ export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise
           </select></label>
           <div className="rec-terms" role="group" aria-label="选择分册">{(['上', '下'] as const).map(t => <button type="button" key={t} aria-pressed={t === term}
             onClick={() => { setQuery(''); setKind('全部'); reset(t); }}>{t}册</button>)}</div>
-          <label className="rec-search"><Search size={16}/><input aria-label="在本册找篇目" placeholder="在本册找篇目" value={query}
+          <label className="rec-search"><Search size={16}/><input type="search" aria-label="在本册找篇目" placeholder="搜篇名、诗句" value={query}
             onChange={event => { setQuery(event.target.value); reset(term); }} /></label>
         </div>
         <div className="rec-kinds" role="group" aria-label="按内容筛选">{(['全部', ...ENTRY_KINDS] as const).map(k =>
           <button type="button" key={k} aria-pressed={kind === k} onClick={() => { setKind(k); reset(term); }}>{k}</button>)}</div>
         {firstAudio && <button type="button" className="rec-start" disabled={!shelfFiles} onClick={() => selectAndPlay(firstAudio)}>
           <Headphones size={18}/>从这里开始听</button>}
-        <div className="rec-list" aria-label="本册篇目">
-          {list.map(item => <button type="button" key={entryKey(item)} aria-current={item === selected ? 'true' : undefined}
-            onClick={() => item.passage?.ranges?.length ? selectAndPlay(item) : select(item)}><span><strong>{item.title}</strong><small>{item.location}</small></span>
-            {practised.includes(entryKey(item)) ? <Check size={17} aria-label="已练习" /> : <ChevronRight size={16}/>}</button>)}
+        <div className="rec-list" aria-label="本册篇目" ref={indexRef}>
+          {list.map(item => {
+            const playing = item === selected && shelfPlaying;
+            return <div className="rec-row" key={entryKey(item)}>
+            <button type="button" className="rec-title" aria-current={item === selected ? 'true' : undefined}
+              onClick={() => item.passage?.ranges?.length ? selectAndPlay(item) : select(item)}>
+              {item.gameId && <img src={coverUrl(item.gameId)} alt="" loading="lazy" />}
+              <span><strong>{item.title}</strong><small>{item.location}</small></span>
+              {practised.includes(entryKey(item)) ? <Check size={17} aria-label="已练习" /> : <ChevronRight size={16}/>}
+            </button>
+            <button type="button" className="rec-listen" onClick={() => selectAndPlay(item)} data-playing={playing || undefined}
+              aria-label={`${playing ? '暂停' : '听'}《${item.title}》${item.passage ? '要背的段落' : recording(item).type === 'guide' ? '跟读提示' : ''}`}>
+              {playing ? <Pause size={18} aria-hidden="true" /> : <Volume2 size={20} aria-hidden="true" />}
+            </button>
+          </div>;
+          })}
           {list.length === 0 && <p>本册没有匹配的篇目。可以换个词或选“全部”。</p>}
         </div>
       </section>
       <section className="rec-detail" ref={detailRef} tabIndex={-1} aria-label="诵读练习">
-        {selected && <StudyCard key={entryKey(selected)} item={selected} playRef={playRef} practised={practised.includes(entryKey(selected))}
+        {selected && <StudyCard key={entryKey(selected) + (openDetail ? '/entry' : '/preview')} item={selected}
+          playRef={playRef} onShelfPlaying={setShelfPlaying} practised={practised.includes(entryKey(selected))}
           device={selectedDevice} localPassage={shelfFiles?.get(passageKeyFor(selected))} onAudioChange={() => setAudioRevision(n => n + 1)}
           onPractise={() => onPractise(entryKey(selected), !practised.includes(entryKey(selected)))} onGame={onGame}
           onList={() => navigate({ entry: null }, 'up')}
-          onNext={list.indexOf(selected) + 1 < list.length ? () => select(list[list.indexOf(selected) + 1]) : undefined}/>}
+          onPrevious={selectedIndex > 0 ? () => select(list[selectedIndex - 1]) : undefined}
+          onNext={selectedIndex >= 0 && selectedIndex + 1 < list.length ? () => select(list[selectedIndex + 1]) : undefined}/>}
       </section>
     </div>
   </main>;
@@ -114,15 +151,16 @@ export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise
 
 type CardProps = {
   playRef: RefObject<HTMLButtonElement | null>;
+  onShelfPlaying: (playing: boolean) => void;
   device?: DeviceRecording; localPassage?: DeviceRecording; onAudioChange: () => void;
   item: LibraryEntry; practised: boolean; onPractise: () => void; onList: () => void;
-  onGame: (id: PoemId) => void; onNext?: () => void;
+  onGame: (id: PoemId) => void; onPrevious?: () => void; onNext?: () => void;
 };
 
-type ListenMode = 'full' | 'passage';
+type ListenMode = 'full' | 'passage' | number;
 type ListeningTrack = ReadingClip & { backup?: ReadingClip };
 
-function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNext, device, localPassage, onAudioChange }: CardProps) {
+function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onList, onGame, onPrevious, onNext, device, localPassage, onAudioChange }: CardProps) {
   const [playing, setPlaying] = useState<ListenMode | null>(null);
   const [failure, setFailure] = useState<ReadingFailure | null>(null);
   const [loading, setLoading] = useState<'initial' | 'retry' | null>(null);
@@ -150,6 +188,18 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
     : (item.passage?.ranges ?? []).map(({ url, start, end, backup }) => ({ url: url ?? primary.url, start, end,
       backup: backup && { url: primary.url, ...backup } }));
   const game = item.gameId && POEMS[item.gameId];
+  const verses = game?.lines.flatMap(line => line.verses);
+  const cues = game && useAuxiliary ? voiceCues[game.fullVoiceKey as keyof typeof voiceCues] : undefined;
+  const textRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    onShelfPlaying(playing === (item.passage ? 'passage' : 'full'));
+    return () => onShelfPlaying(false);
+  }, [item, onShelfPlaying, playing]);
+  useEffect(() => {
+    if (playing === 'full' && activeVerse >= 0 && revealed === null) {
+      textRef.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [playing, activeVerse, revealed]);
   const page = game?.readingUrl ?? item.audioPage;
   const listenLabel = { own: '听本机配音', official: item.passage ? '听整课示范' : '听示范朗读', supplement: '听整课范读', practice: '听辅助朗读', guide: '听跟读提示' }[clip.type];
 
@@ -197,6 +247,8 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
       return;
     }
     const previous = position.current?.mode === mode ? position.current : null;
+    if (typeof mode === 'number') setActiveVerse(mode);
+    else if (!previous) setActiveVerse(-1);
     if (!previous) setBackupNotice('');
     setFailure(null);
     setPlaying(mode);
@@ -240,17 +292,20 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
   }
   return <>
     <button type="button" className="rec-list-back" onClick={onList}><List size={17}/>返回本册目录</button>
-    <div className="rec-art" style={{backgroundImage: 'url("' + artworkUrl(game ? game.id : 'home') + '")'}} aria-hidden="true"/>
+    <div className="rec-art" style={{ backgroundImage: `url("${game ? coverUrl(game.id) : artworkUrl('home')}")` }} aria-hidden="true"/>
     <p className="rec-location">{item.kind} · {item.location}</p>
     <h2>{item.title}</h2>
-    {item.scope && <p className="rec-scope">{item.scope}</p>}
+    {item.scope && revealed === null && <p className="rec-scope">{item.scope}</p>}
     {item.editionNote && <p className="rec-source-type">{item.editionNote}</p>}
-    <div className="rec-actions">
+    <div className="rec-actions rec-playback">
       {item.passage && <button type="button" className="rec-play" ref={playRef} disabled={!device || !localPassage} onClick={() => void listen('passage', passage)}>
         {playing === 'passage' ? <Pause size={17}/> : <Ear size={17}/>}{playing === 'passage' ? '暂停段落' : position.current?.mode === 'passage' ? '继续听段落' : '只听要背的段落'}</button>}
       <button type="button" ref={item.passage ? undefined : playRef} className={item.passage ? undefined : 'rec-play'} disabled={!device} onClick={() => void listen('full', [clip])}>
         {playing === 'full' ? <Pause size={18}/> : <Headphones size={18}/>}{playing === 'full' ? '暂停朗读' : position.current?.mode === 'full' ? '继续听' : listenLabel}</button>
-      {lines.length > 0 && <button type="button" aria-pressed={revealed !== null} onClick={() => setRevealed(revealed === null ? 0 : null)}>
+      {lines.length > 0 && <button type="button" aria-pressed={revealed !== null} onClick={() => {
+        if (typeof position.current?.mode === 'number') stop();
+        setRevealed(revealed === null ? 0 : null);
+      }}>
         <Eye size={17}/>{revealed === null ? '遮住文字背一背' : '看全文'}</button>}
     </div>
     {item.passage && <p className="rec-source-type">{item.passage.label} · {localPassage?.url || device?.range
@@ -270,13 +325,25 @@ function StudyCard({ item, playRef, practised, onPractise, onList, onGame, onNex
     }}>返回示范录音</button>}
     {clip.type === 'practice' && <small className="rec-source-type">普通话合成辅助朗读</small>}
     {clip.type === 'guide' && <small className="rec-source-type">这段提示说明读哪一段。可对照教材原文跟家人读，或选用本机教材配音。</small>}
-    {lines.length > 0 ? <div className="rec-lines" aria-label="诵读正文">
+    {lines.length > 0 ? <div className="rec-lines" aria-label="诵读正文" ref={textRef}>
       {revealed === 0 && <p className="rec-clue"><Ear size={20}/>试着背出第一句。</p>}
-      {lines.slice(0, revealed ?? lines.length).map((line, i) => <p key={i} aria-current={i === activeVerse ? 'true' : undefined}>{line}</p>)}
+      {lines.slice(0, revealed ?? lines.length).map((line, i) => {
+        const verse = verses?.[i];
+        return <p key={i} aria-current={i === activeVerse ? 'true' : undefined}>
+          {verse && !ownAudio ? <button type="button" className="rec-verse" disabled={!device}
+            aria-label={`${playing === i ? '暂停' : '朗读'}“${line}”`} onClick={() => void listen(i, [{
+              url: clip.url, start: cues ? cues[i] : verse.start, end: cues ? cues[i + 1] ?? Infinity : verse.end,
+            }])}>
+            {playing === i ? <Pause size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}{line}
+          </button> : line}
+        </p>;
+      })}
       {revealed !== null && revealed < lines.length && <button type="button" onClick={() => setRevealed(revealed + 1)}><Eye size={16}/>揭晓第 {revealed + 1} 句</button>}
+      {revealed === lines.length && <button type="button" onClick={() => { stop(); setRevealed(0); }}><RotateCcw size={16}/>重新背一遍</button>}
     </div> : <div className="rec-book-prompt"><BookOpen size={22}/><a href={item.source} target="_blank" rel="noreferrer">对照课本，读一读指定篇段 <ExternalLink size={14}/></a></div>}
     <div className="rec-actions rec-practice">
       <button type="button" aria-pressed={practised} onClick={onPractise}>{practised ? <Check size={17}/> : <Leaf size={17}/>}{practised ? '已练习' : '记为已练习'}</button>
+      {onPrevious && <button type="button" onClick={onPrevious}><ArrowLeft size={16}/>上一篇</button>}
       {onNext && <button type="button" onClick={onNext}>下一篇<ArrowRight size={16}/></button>}
       {item.gameId && <button type="button" onClick={() => onGame(item.gameId!)}><Play size={16}/>玩互动诗画</button>}
     </div>

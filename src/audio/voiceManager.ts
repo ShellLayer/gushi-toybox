@@ -26,10 +26,18 @@ class VoiceManager {
   private activeTimer: number | null = null;
   private activeResolve: (() => void) | null = null;
   private waitingForReading = false;
-  public onSceneReading?: (state: 'loading' | 'retrying' | ReadingFailure | null) => void;
+  private skipToBackup = false;
+  public onSceneReading?: (state: 'loading' | 'retrying' | 'backup' | ReadingFailure | null) => void;
+
+  public useBackupNow() {
+    if (!this.waitingForReading) return;
+    this.skipToBackup = true;
+    textbookPlayer.stop();
+  }
 
   public stopSpeech(): void {
     this.playToken += 1;
+    this.skipToBackup = false;
     this.showVerse();
     this.cleanupCurrent(true);
   }
@@ -170,12 +178,13 @@ class VoiceManager {
       clearTimeout(timer);
       if (myToken !== this.playToken) return;
       this.waitingForReading = false;
-      if (result.status !== 'failed') {
+      if (result.status !== 'failed' && !this.skipToBackup) {
         this.onSceneReading?.(null);
         soundEngine.duckBgm(false);
         return;
       }
-      this.onSceneReading?.(result);
+      this.onSceneReading?.(result.status === 'failed' ? result : 'backup');
+      this.skipToBackup = false;
 
       const backup = await textbookPlayer.play({ url: voiceClipUrl(key), start: 0, end: Infinity },
         now => mark(verseInRecording(key, 'bundled', now)));

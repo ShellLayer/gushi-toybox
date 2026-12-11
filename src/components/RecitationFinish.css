@@ -1,0 +1,129 @@
+.mic-stage, .reward-stage {
+  background-position: center;
+  background-size: cover;
+  container-type: inline-size;
+}
+.mic-stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.mic-stage .mic-toolbar {
+  position: relative;
+  inset: auto;
+  align-items: start;
+  padding: clamp(8px, 1.6cqw, 18px) clamp(10px, 2cqw, 22px) 0;
+  gap: 8px;
+}
+.mic-toolbar .poem-tool { width: clamp(42px, 5.4cqw, 58px); }
+.mic-toolbar .poem-tool:disabled { opacity: .55; cursor: default; }
+.stage-frame:has(.mic-stage) > .reading-notice { bottom: clamp(65px, 11vw, 96px); }
+.mic-toolbar .mic-heading {
+  padding: 8px clamp(8px, 2cqw, 20px);
+  border-radius: 13px;
+  text-align: center;
+  color: #364b40;
+  border: 1px solid #cfb991;
+  background: #fffaf0f2;
+  box-shadow: 0 3px 12px #473b261c;
+}
+.mic-heading h2, .reward-card h2 {
+  margin: 0;
+  color: #354f40;
+  font: 700 clamp(18px, 2.5cqw, 28px)/1.35 "STKaiti", "KaiTi", "Songti SC", serif;
+}
+.mic-heading .mic-heading__activity {
+  display: inline-block;
+  white-space: pre;
+  font-size: clamp(13px, 1.6cqw, 18px);
+  font-weight: 500;
+}
+.mic-stage .mic-heading .poem-verses span { display: block; }
+.mic-stage .mic-heading .poem-verses [data-active="true"] { color: #a13f2a; }
+.mic-pond { position: relative; min-height: 0; }
+.mic-flower {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  max-width: 100%;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  aspect-ratio: 360 / 320;
+  background: none;
+  cursor: pointer;
+}
+.mic-flower:disabled { cursor: default; }
+.mic-flower svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 6px #57492825); }
+.mic-ring { fill: none; stroke-width: 6; stroke-linecap: round; }
+.mic-stage .mic-actions {
+  position: relative;
+  inset: auto;
+  gap: clamp(7px, 1.4cqw, 16px);
+  padding: 0 10px clamp(12px, 2.5cqw, 24px);
+}
+.mic-stage .mic-actions .toy-btn, .reward-stage .reward-actions .toy-btn {
+  padding: clamp(9px, 1.3cqw, 14px) clamp(12px, 2cqw, 24px);
+  min-height: 44px;
+  gap: 6px;
+  color: #fffaf0;
+  background: #376452;
+  border: 1px solid #2f5446;
+  border-radius: 14px;
+  box-shadow: 0 3px 0 #33291e29, 0 5px 14px #33291e1a;
+  font-size: clamp(15px, 1.9cqw, 21px);
+}
+.mic-actions .toy-btn svg, .reward-actions .toy-btn svg { width: 1.25em; height: 1.25em; flex-shrink: 0; }
+.mic-stage .mic-actions .mic-claim { background: #a34732; border-color: #933c2a; }
+.mic-stage .mic-actions .mic-fun, .reward-stage .reward-actions .reward-home {
+  color: #68452d;
+  background: #fff2d4;
+  border-color: #c3a372;
+}
+.mic-stage button:focus-visible, .reward-stage button:focus-visible {
+  outline: 3px solid #995135;
+  outline-offset: 2px;
+}
+.reward-stage .reward-card { background: #fff9edfa; border: 1px solid #c9b691; border-radius: 16px; }
+.reward-card p {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  color: #99422d;
+  font-size: clamp(15px, 1.85cqw, 21px);
+}
+.reward-artwork button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0 4px;
+  color: #3f3e2f;
+  font: inherit;
+  font-weight: 600;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.reward-artwork button:hover svg, .reward-artwork button:focus-visible svg { filter: drop-shadow(0 3px 6px #73502345); }
+.reward-artwork button:active svg { transform: scale(.95); }
+@media (orientation: portrait) {
+  .stage-frame:has(.mic-stage .mic-own) > .reading-notice { bottom: 120px; }
+  .mic-stage { grid-template-rows: auto clamp(190px, 66cqw, 350px) auto; }
+  .mic-stage .mic-actions .mic-claim { min-width: min(78%, 265px); }
+  .mic-stage .mic-actions { padding-bottom: 18px; }
+  .reward-stage .reward-actions { flex-direction: column; }
+  .reward-stage .reward-actions button { width: min(230px, 100%); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .mic-stage .mic-actions .toy-btn, .reward-stage .reward-actions .toy-btn { font-size: 14px; padding: 7px 10px; min-height: 40px; }
+  .mic-stage .mic-toolbar { padding-top: 6px; }
+  .mic-toolbar .mic-heading { padding: 4px 5px; }
+  .mic-heading .poem-verses { gap: 0; }
+  .mic-heading .poem-verses span { font-size: 14px; padding: 1px 2px; }
+  .reward-stage .reward-card { width: 100%; padding: 12px; }
+  .reward-stage .reward-artwork { margin: 8px 0 12px; }
+  .reward-stage .reward-artwork svg { width: min(19cqw, 25dvh); height: auto; }
+}

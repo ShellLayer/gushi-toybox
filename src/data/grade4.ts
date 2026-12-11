@@ -9,8 +9,8 @@ export const grade4Voices = {
   mujiangyin_4: '露似真珠月似弓。',
   mujiangyin_hint_1: '找找江面上铺开的斜阳。',
   mujiangyin_hint_2: '看看红色的水面旁边，江水又是什么颜色？',
-  mujiangyin_hint_3: '九月初三的夜晚，天色怎样了？',
-  mujiangyin_hint_4: '看看露珠和弯月，它们各像什么？',
+  mujiangyin_hint_3: '九月初三的夜晚，找一找天边的弯月。',
+  mujiangyin_hint_4: '找一找芦苇上的露珠，像不像一颗颗珍珠？',
   mujiangyin_full: '暮江吟，唐，白居易。一道残阳铺水中，半江瑟瑟半江红。可怜九月初三夜，露似真珠月似弓。',
 
   tixilinbi_intro: '从正面走到侧面，庐山的模样会怎样变？跟苏轼进山看看。',
@@ -20,8 +20,8 @@ export const grade4Voices = {
   tixilinbi_4: '只缘身在此山中。',
   tixilinbi_hint_1: '找找连绵的山岭，再看从侧面耸起的山峰。',
   tixilinbi_hint_2: '从远山望到近山，山形有什么不同？',
-  tixilinbi_hint_3: '站在山里，能一下子看清整座庐山吗？',
-  tixilinbi_hint_4: '找找山中人的位置，想想他能看到哪一面。',
+  tixilinbi_hint_3: '看看山腰的云雾，能一下子看清整座庐山吗？',
+  tixilinbi_hint_4: '沿着近处的石阶，想一想，走在山里能看到哪一面。',
   tixilinbi_full: '题西林壁，宋，苏轼。横看成岭侧成峰，远近高低各不同。不识庐山真面目，只缘身在此山中。',
 
   sishitianyuan_intro: '初夏的田里，什么果子熟了？跟范成大去篱笆边看一看。',
@@ -32,7 +32,7 @@ export const grade4Voices = {
   sishitianyuan_hint_1: '找找金黄的梅子和饱满的杏子。',
   sishitianyuan_hint_2: '田里的麦花是什么颜色？还有几朵菜花开着？',
   sishitianyuan_hint_3: '夏天白昼渐长，看看篱笆旁有没有人经过。',
-  sishitianyuan_hint_4: '找找蜻蜓和蝴蝶飞过的地方。',
+  sishitianyuan_hint_4: '看看篱笆旁，找一找飞舞的白蝴蝶。',
   sishitianyuan_full: '四时田园杂兴，其二十五，宋，范成大。梅子金黄杏子肥，麦花雪白菜花稀。日长篱落无人过，惟有蜻蜓蛱蝶飞。',
 
   suxinshi_intro: '沿着新市的小路走走，看看那只黄蝶最后飞到了哪里。',

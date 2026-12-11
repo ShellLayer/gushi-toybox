@@ -1,3 +1,4 @@
+import { PictureHint, activateWithKey } from './PictureHint';
 import { PaintedMotif } from '../StickerArt';
 import { artworkUrl } from '../../utils/assetUrls';
 import { useSceneNarration } from './useSceneNarration';
@@ -23,12 +24,6 @@ const DIR_PAD_COORDS: Record<DirKey, { x: number; y: number; fishOffsetX: number
 };
 
 const PondCarp = () => <g transform="scale(-1 1)"><PaintedMotif id="red_carp" x={-48} y={-40} width={96} height={80} /></g>;
-
-function activateWithKey(event: React.KeyboardEvent): boolean {
-  if (event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return false;
-  event.preventDefault();
-  return true;
-}
 
 export const JiangNanScene: React.FC<PoemSceneProps> = ({
   currentStep,
@@ -89,18 +84,12 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
       if (nextStep === poem.lines.length) {
         soundEngine.playCelebration();
         particlesRef.current?.spawnConfetti(500, 290, 34);
-        await voiceManager.speak(poem.fullVoiceKey);
-        if (mountedRef.current) {
-          onPoemFinish();
-        }
         return;
       }
       isTransitioningRef.current = false;
-      if (line.hintKey !== poem.lines[nextStep].hintKey) {
-        void voiceManager.speak(poem.lines[nextStep].hintKey);
-      }
+      void voiceManager.speak(poem.lines[nextStep].hintKey);
     },
-    [cancelHint, currentStep, onAdvanceStep, onPoemFinish, poem],
+    [cancelHint, currentStep, onAdvanceStep, poem],
   );
 
   const handleCurledLeafClick = (e: React.SyntheticEvent, idx: 0 | 1 | 2, x: number, y: number) => {
@@ -331,6 +320,13 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
                 </g>
               </g>
 
+              {(activeDir || isFound) && (
+                <text x="0" y="10" textAnchor="middle" fontSize="32" fontWeight="700"
+                  fill="#fffbe9" stroke="#294f3a" strokeWidth="3" paintOrder="stroke" pointerEvents="none">
+                  {DIR_NAMES[dir]}
+                </text>
+              )}
+
               {/* Little Bubbles hinting hidden fish */}
               {isTarget && !isFound && (
                 <g className="anim-float" style={{ pointerEvents: 'none' }}>
@@ -361,6 +357,9 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
       </svg>
 
       <ParticleCanvas ref={particlesRef} />
+      {currentStep === 0 && <PictureHint label="点开三片嫩荷叶" count={curledOpened.filter(Boolean).length} goal={3} />}
+      {currentStep === 1 && <PictureHint label="找一找莲叶间的小鱼" />}
+      {activeDir && <PictureHint label={`找找${DIR_NAMES[activeDir]}边的小鱼`} count={Object.values(foundFish).filter(Boolean).length} goal={4} />}
     </div>
   );
 };

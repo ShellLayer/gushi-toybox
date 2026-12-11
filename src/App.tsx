@@ -50,7 +50,7 @@ export const App: React.FC = () => {
   const [showParentCenter, setShowParentCenter] = useState(false);
   const [sleepGuardOpen, setSleepGuardOpen] = useState(false);
   const activeSeconds = useRef(0);
-  const [readingNotice, setReadingNotice] = useState<'loading' | 'retrying' | ReadingFailure | null>(null);
+  const [readingNotice, setReadingNotice] = useState<'loading' | 'retrying' | 'backup' | ReadingFailure | null>(null);
 
   useEffect(() => {
     const refresh = () => setProgress(loadProgress());
@@ -83,7 +83,9 @@ export const App: React.FC = () => {
     voiceManager.onSceneReading = (state) => {
       setReadingNotice(state);
       clearTimeout(timer);
-      if (state && typeof state !== 'string') timer = window.setTimeout(() => setReadingNotice(null), 5200);
+      if (state === 'backup' || (state && typeof state !== 'string')) {
+        timer = window.setTimeout(() => setReadingNotice(null), 3200);
+      }
     };
     return () => {
       clearTimeout(timer);
@@ -148,6 +150,7 @@ export const App: React.FC = () => {
   };
 
   const handleFinishInteractiveScene = (poemId: PoemId) => {
+    setReadingNotice(null);
     setScreen({ kind: 'mic', poemId });
   };
 
@@ -160,10 +163,13 @@ export const App: React.FC = () => {
       newlyUnlocked = result.newlyUnlocked;
       return result.next;
     });
-    if (rewardRequest.current === ticket) setScreen({ kind: 'reward', poemId, newlyUnlocked });
+    if (rewardRequest.current === ticket) {
+      setReadingNotice(null);
+      setScreen({ kind: 'reward', poemId, newlyUnlocked });
+    }
   };
 
-  const handleUpdatePlaced = (item: PlacedSticker, action: 'add' | 'move') => {
+  const handleUpdatePlaced = (item: PlacedSticker, action: 'add' | 'move' | 'remove') => {
     void changeProgress(prev => updatePlacedStickers(prev, item, action));
   };
 
@@ -186,6 +192,8 @@ export const App: React.FC = () => {
   };
 
   const ClassicScene = screen.kind === 'poem' ? classicScenes[screen.poemId] : undefined;
+  const waiting = readingNotice === 'loading' || readingNotice === 'retrying';
+  const usingBackup = !!readingNotice && !waiting;
 
   return (
     <div
@@ -196,9 +204,12 @@ export const App: React.FC = () => {
     >
       <div className="stage-frame">
         {!sleepGuardOpen && <>
-        {readingNotice && <div className="reading-notice" role="status">
+        {readingNotice && (screen.kind !== 'poem' || waiting) && <div className="reading-notice" role="status">
           {readingNotice === 'loading' ? '正在加载真人朗读…' : readingNotice === 'retrying' ? '正在重连真人录音…'
-            : readingFailureMessage(readingNotice) + '。已切换到备用朗读。'}
+            : readingNotice === 'backup' ? '正在使用备用朗读' : readingFailureMessage(readingNotice) + '。已切换到备用朗读。'}
+          {waiting && <button type="button" onClick={() => voiceManager.useBackupNow()}>
+            先听备用
+          </button>}
         </div>}
         {screen.kind === 'home' && (
           <HomeMap
@@ -225,6 +236,7 @@ export const App: React.FC = () => {
           <div className="poem-screen">
             <PoemHeaderCard
               poem={POEMS[screen.poemId]}
+              usingBackup={usingBackup}
               step={poemStep}
               onBackHome={handleBackHome}
               onReplayAudio={() => {

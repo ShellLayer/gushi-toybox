@@ -5,6 +5,7 @@ import { soundEngine } from './soundEngine';
 export interface MicSession {
   supported: boolean;
   recordable: boolean;
+  setPaused?: (paused: boolean) => void;
   stop: () => Promise<Blob | null>;
 }
 
@@ -56,6 +57,7 @@ export async function startMicSession(
   let sourceNode: MediaStreamAudioSourceNode | null = null;
   let analyser: AnalyserNode | null = null;
   let rafId = 0;
+  let paused = false;
 
   try {
     const AudioCtx =
@@ -74,6 +76,10 @@ export async function startMicSession(
       const timeData = new Uint8Array(analyser.fftSize);
       const tick = () => {
         if (!analyser || signal.aborted) return;
+        if (paused) {
+          rafId = window.requestAnimationFrame(tick);
+          return;
+        }
         analyser.getByteTimeDomainData(timeData);
         let sumSq = 0;
         for (let i = 0; i < timeData.length; i++) {
@@ -110,6 +116,19 @@ export async function startMicSession(
   }
 
   let stopping: Promise<Blob | null> | undefined;
+  const setPaused = (next: boolean) => {
+    if (stopping || next === paused) return;
+    paused = next;
+    // Mute the source as well as pausing the recorder. This also covers browsers
+    // that cannot suspend a recorder while keeping the same take.
+    for (const track of stream.getAudioTracks()) track.enabled = !paused;
+    try {
+      if (paused && recorder?.state === 'recording') recorder.pause();
+      if (!paused && recorder?.state === 'paused') recorder.resume();
+    } catch {
+      // The recorder may already have ended when a device is disconnected.
+    }
+  };
   const stop = () => {
     if (stopping) return stopping;
     signal.removeEventListener('abort', stop);
@@ -133,7 +152,7 @@ export async function startMicSession(
   };
   signal.addEventListener('abort', stop, { once: true });
   if (!analyser && !recorder) void stop();
-  return { supported: !!(analyser || recorder), recordable: !!recorder, stop };
+  return { supported: !!(analyser || recorder), recordable: !!recorder, setPaused, stop };
 }
 
 export async function playRecordedAudio(blob: Blob, cutePitchMode: boolean, signal: AbortSignal): Promise<void> {

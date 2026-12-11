@@ -9,7 +9,7 @@ export const grade3Voices = {
   shanxing_4: '霜叶红于二月花。',
   shanxing_hint_1: '找找山间斜斜的石头小路。',
   shanxing_hint_2: '白云升起的地方，藏着谁的家？',
-  shanxing_hint_3: '看看让诗人停车的那片枫林。',
+  shanxing_hint_3: '诗人停下来看枫林了。找找山路边的马车。',
   shanxing_hint_4: '找一找，经霜的枫叶有多红。',
   shanxing_full: '山行，唐，杜牧。远上寒山石径斜，白云生处有人家。停车坐爱枫林晚，霜叶红于二月花。',
 

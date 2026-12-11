@@ -1,3 +1,4 @@
+import { PictureHint, activateWithKey } from './PictureHint';
 import { PaintedMotif } from '../StickerArt';
 import { artworkUrl } from '../../utils/assetUrls';
 import { useSceneNarration } from './useSceneNarration';
@@ -26,6 +27,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
   const wipedCellsRef = useRef<Set<number>>(new Set());
   const wipingRef = useRef(false);
 
+  const [wipeProgress, setWipeProgress] = useState(0);
   const [mistCleared, setMistCleared] = useState(currentStep > 0);
   const [birdsAwake, setBirdsAwake] = useState<[boolean, boolean, boolean]>([false, false, false]);
   const [rainTaps, setRainTaps] = useState(0); // 0..2
@@ -110,13 +112,9 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
         isTransitioningRef.current = true;
         soundEngine.playCelebration();
         particlesRef.current?.spawnConfetti(500, 260, 36);
-        await voiceManager.speak('chunxiao_full');
-        if (mountedRef.current) {
-          onPoemFinish();
-        }
       }
     },
-    [cancelHint, onAdvanceStep, onPoemFinish],
+    [cancelHint, onAdvanceStep],
   );
 
   const wipeAtClientPos = (clientX: number, clientY: number) => {
@@ -156,6 +154,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
       }
     }
 
+    setWipeProgress(Math.min(3, Math.floor(wipedCellsRef.current.size / CLEAR_THRESHOLD * 3)));
     if (wipedCellsRef.current.size >= CLEAR_THRESHOLD) {
       setMistCleared(true);
       soundEngine.playPentatonicNote(2);
@@ -167,6 +166,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
   const handleMistPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     soundEngine.unlockAudio();
     resetIdleTimer();
+    e.currentTarget.setPointerCapture(e.pointerId);
     wipingRef.current = true;
     soundEngine.playSoftTap();
     wipeAtClientPos(e.clientX, e.clientY);
@@ -182,7 +182,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
     wipingRef.current = false;
   };
 
-  const handleBirdClick = (e: React.PointerEvent, idx: 0 | 1 | 2, x: number, y: number) => {
+  const handleBirdClick = (e: React.SyntheticEvent, idx: 0 | 1 | 2, x: number, y: number) => {
     e.stopPropagation();
     soundEngine.unlockAudio();
     resetIdleTimer();
@@ -209,7 +209,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
     }
   };
 
-  const handleCloudRain = (e: React.PointerEvent) => {
+  const handleCloudRain = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     soundEngine.unlockAudio();
     resetIdleTimer();
@@ -230,7 +230,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
     });
   };
 
-  const handleBlossomShake = (e: React.PointerEvent, x: number, y: number) => {
+  const handleBlossomShake = (e: React.SyntheticEvent, x: number, y: number) => {
     e.stopPropagation();
     soundEngine.unlockAudio();
     resetIdleTimer();
@@ -320,6 +320,8 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
               transform={`translate(${x}, ${y})`}
               className="clickable-target"
               style={{ pointerEvents: currentStep >= 3 ? 'auto' : 'none' }}
+              role="button" tabIndex={currentStep === 3 ? 0 : -1} aria-label={`轻点第${idx + 1}枝桃花`}
+              onKeyDown={e => { if (activateWithKey(e)) handleBlossomShake(e, x, y); }}
               onPointerDown={(e) => handleBlossomShake(e, x, y)}
             >
               <circle cx="0" cy="0" r="72" fill="transparent" />
@@ -360,6 +362,8 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
             <g
               transform="translate(500, 210)"
               className="clickable-target"
+              role="button" tabIndex={currentStep === 2 ? 0 : -1} aria-label="点雨云"
+              onKeyDown={e => { if (activateWithKey(e)) handleCloudRain(e); }}
               onPointerDown={handleCloudRain}
             >
               <g className="anim-pop">
@@ -407,6 +411,9 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
                 transform={`translate(${x}, ${y})`}
                 className="clickable-target"
                 style={{ pointerEvents: currentStep === 1 || currentStep >= 4 ? 'auto' : 'none' }}
+                role="button" tabIndex={currentStep === 1 && !awake ? 0 : -1}
+                aria-label={`唤醒第${idx + 1}只黄鹂`}
+                onKeyDown={e => { if (activateWithKey(e)) handleBirdClick(e, idx, x, y); }}
                 onPointerDown={(e) => handleBirdClick(e, idx, x, y)}
               >
                 <circle cx="0" cy="-10" r="62" fill="transparent" />
@@ -435,6 +442,15 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
       {!mistCleared && (
         <canvas
           ref={mistCanvasRef}
+          role="button" tabIndex={0} aria-label="擦开窗雾"
+          onKeyDown={event => {
+            if (!activateWithKey(event) || currentStep !== 0 || isTransitioningRef.current) return;
+            soundEngine.unlockAudio();
+            const rect = event.currentTarget.getBoundingClientRect();
+            for (let i = 1; i < 10; i++) {
+              wipeAtClientPos(rect.left + rect.width * i / 10, rect.top + rect.height * (wipeProgress + 1) / 4);
+            }
+          }}
           width={772}
           height={342}
           onPointerDown={handleMistPointerDown}
@@ -477,6 +493,10 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
       </svg>
 
       <ParticleCanvas ref={particlesRef} />
+      {currentStep === 0 && <PictureHint label="擦一擦窗上的雾" count={wipeProgress} goal={3} gesture="across" />}
+      {currentStep === 1 && <PictureHint label="叫醒三只黄鹂" count={birdsAwake.filter(Boolean).length} goal={3} />}
+      {currentStep === 2 && <PictureHint label="点两下雨云" count={rainTaps} goal={2} />}
+      {currentStep === 3 && <PictureHint label="轻点三下桃花枝" count={petalShakes} goal={3} />}
     </div>
   );
 };

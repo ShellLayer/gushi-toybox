@@ -7,24 +7,34 @@ export function useSceneNarration(
 ) {
   const sequence = useRef(0);
   const previousReplay = useRef(replay);
-  const initial = useRef({ step, onFinish });
+  const initialStep = useRef(step);
+  const completed = step >= poem.lines.length;
   const cancelHint = useCallback(() => { sequence.current += 1; }, []);
 
   useEffect(() => {
     const turn = ++sequence.current;
     void (async () => {
-      const { step: first, onFinish } = initial.current;
+      const first = initialStep.current;
       const line = poem.lines[first];
-      if (!line) {
-        await voiceManager.speak(poem.fullVoiceKey);
-        if (sequence.current === turn) onFinish();
-        return;
-      }
+      if (!line) return;
       if (first === 0) await voiceManager.speak(poem.introVoiceKey);
       if (sequence.current === turn) await voiceManager.speak(line.hintKey);
     })();
     return cancelHint;
   }, [poem, cancelHint]);
+
+  const finish = useRef(onFinish);
+  useEffect(() => { finish.current = onFinish; }, [onFinish]);
+
+  // The last action and a replay share one completion path. Only the latest take may open the microphone.
+  useEffect(() => {
+    if (!completed) return;
+    const turn = ++sequence.current;
+    void voiceManager.speak(poem.fullVoiceKey).then(() => {
+      if (sequence.current === turn) finish.current();
+    });
+    return cancelHint;
+  }, [completed, poem, replay, cancelHint]);
 
   useEffect(() => {
     if (previousReplay.current === replay) return;

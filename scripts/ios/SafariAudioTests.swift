@@ -83,7 +83,11 @@ final class SafariAudioTests: XCTestCase {
         try tap("听全诗", number: 21, in: safari)
         try tap("霜叶画印", number: 22, in: safari)
         try tap("听全诗", number: 23, in: safari)
-        _ = try waitFor("PASS", step: 24)
+        try tap("听《江南》", number: 24, in: safari)
+        try tap("听备用朗读", number: 25, in: safari)
+        try tap("逐句跟读", number: 26, in: safari)
+        try tap("下一句", number: 27, in: safari)
+        _ = try waitFor("PASS", step: 28)
     }
 
     @MainActor func testSpokenQuiz() throws {
