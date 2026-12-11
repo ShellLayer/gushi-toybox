@@ -7,22 +7,7 @@ export type PoemId = 'yonge' | 'jiangnan' | 'chunxiao' | 'jingyesi' | 'xiaochi' 
 export const GRADES = [1, 2, 3, 4] as const;
 export const GRADE_LABELS = { 1: '一年级', 2: '二年级', 3: '三年级', 4: '四年级' } as const;
 
-export type StickerId =
-  | 'goose'
-  | 'lotus_flower'
-  | 'red_carp'
-  | 'lotus_leaf'
-  | 'oriole'
-  | 'peach_blossom'
-  | 'moonlight'
-  | 'hometown_window'
-  | 'dragonfly'
-  | 'lotus_bud'
-  | 'sunset'
-  | 'stork_tower'
-  | 'willow_tree'
-  | 'spring_scissors'
-  | `${UpperPoemId}_${'stamp' | 'companion'}`;
+export type StickerId = import('./data/stickers').GardenStickerId;
 
 export type SoundEffectType = 'goose' | 'water' | 'bird' | 'pentatonic' | 'wind';
 
@@ -50,7 +35,7 @@ export interface StickerDef {
   id: StickerId;
   name: string;
   poemId: PoemId;
-  voiceKey: VoiceKey;
+  verseIndex: number;
   soundType: SoundEffectType;
   defaultX: number;
   defaultY: number;

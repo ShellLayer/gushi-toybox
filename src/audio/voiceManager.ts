@@ -1,6 +1,8 @@
 import { voiceClipUrl } from '../utils/assetUrls';
 import { VOICE_MANIFEST, type VoiceKey } from '../data/voiceManifest';
-import { TEXTBOOK_CLIPS } from '../data/poems';
+import { POEMS, TEXTBOOK_CLIPS } from '../data/poems';
+import bundledCues from '../data/voiceCues.json';
+import { decodeRecording } from './localRecording';
 import { verseInRecording } from './poemTiming';
 import type { PoemId, ReadingClip } from '../types';
 import { getParentVoice } from '../storage/parentVoiceDb';
@@ -121,34 +123,58 @@ class VoiceManager {
     return textbookPlayer.play({ ...clip, start: result.position }, onTime);
   }
 
-  public async speak(key: VoiceKey): Promise<void> {
+  public async speakVerse(poemId: PoemId, verseIndex: number): Promise<void> {
+    const line = POEMS[poemId].lines.find(line => {
+      const first = TEXTBOOK_CLIPS.get(line.voiceKey)!.firstVerse;
+      return verseIndex >= first && verseIndex < first + line.verses.length;
+    });
+    if (!line) return;
+    const { firstVerse } = TEXTBOOK_CLIPS.get(line.voiceKey)!;
+    await this.speak(line.voiceKey, line.verses.length > 1 ? verseIndex - firstVerse : undefined);
+  }
+
+  public async speak(key: VoiceKey, part?: number): Promise<void> {
     if (classroomMuted) return;
     this.stopSpeech();
     const token = this.playToken;
-    try { await this.speakTake(key, token); }
+    try { await this.speakTake(key, token, part); }
     finally { if (this.playToken === token) this.showVerse(); }
   }
 
-  private async speakTake(key: VoiceKey, myToken: number): Promise<void> {
+  private async speakTake(key: VoiceKey, myToken: number, part?: number): Promise<void> {
     const clip = TEXTBOOK_CLIPS.get(key);
+    const single = part === undefined ? undefined : clip?.verses[part];
+    if (part !== undefined && !single) return;
     const mark = (relative: number) => {
-      if (clip && myToken === this.playToken) this.showVerse(clip.poemId, relative < 0 ? -1 : clip.firstVerse + relative);
+      if (!clip || myToken !== this.playToken) return;
+      const index = part ?? relative;
+      this.showVerse(clip.poemId, index < 0 ? -1 : clip.firstVerse + index);
     };
     if (clip) mark(clip.verses.length === 1 ? 0 : -1);
 
-    const text = VOICE_MANIFEST[key];
+    const text = single?.text ?? VOICE_MANIFEST[key];
     const safetyMs = Math.max(2600, text.length * 420);
 
     soundEngine.duckBgm(true);
 
-    soundEngine.recordingContext();
-    const parentBlob = await getParentVoice(key);
+    const context = soundEngine.recordingContext();
+    let parentBlob = await getParentVoice(key);
     if (myToken !== this.playToken) return;
 
+    let parentRange = { start: 0, end: Infinity };
+    if (parentBlob && single && clip) {
+      // A parent may have recorded both opening verses of 江南 in one file.
+      const buffer = context && await decodeRecording(context, parentBlob).catch(() => null);
+      if (myToken !== this.playToken) return;
+      if (buffer) {
+        const rate = buffer.duration / (clip.end - clip.start);
+        parentRange = { start: (single.start - clip.start) * rate, end: (single.end - clip.start) * rate };
+      } else parentBlob = null;
+    }
     if (parentBlob) {
       const objectUrl = URL.createObjectURL(parentBlob);
       try {
-        const result = await textbookPlayer.play({ url: objectUrl, localFile: parentBlob, start: 0, end: Infinity }, (now, duration) => {
+        const result = await textbookPlayer.play({ url: objectUrl, localFile: parentBlob, ...parentRange }, (now, duration) => {
           mark(verseInRecording(key, 'own', now, duration));
         });
         if (myToken !== this.playToken) return;
@@ -165,7 +191,8 @@ class VoiceManager {
       };
       const timer = window.setTimeout(() => announceWait('loading'), 950);
       let heardRecording = false;
-      const result = await this.playReading(clip, myToken, (now) => {
+      const excerpt = single ? { url: clip.url, start: single.start, end: single.end } : clip;
+      const result = await this.playReading(excerpt, myToken, (now) => {
         mark(verseInRecording(key, 'official', now));
         clearTimeout(timer);
         if (!heardRecording || this.waitingForReading) this.onSceneReading?.(null);
@@ -186,10 +213,19 @@ class VoiceManager {
       this.onSceneReading?.(result.status === 'failed' ? result : 'backup');
       this.skipToBackup = false;
 
-      const backup = await textbookPlayer.play({ url: voiceClipUrl(key), start: 0, end: Infinity },
-        now => mark(verseInRecording(key, 'bundled', now)));
-      if (myToken !== this.playToken) return;
-      if (backup.status === 'ended') { soundEngine.duckBgm(false); return; }
+      const cues = (bundledCues as Partial<Record<VoiceKey, number[]>>)[key];
+      const start = part === undefined ? 0 : cues?.[part];
+      const end = part === undefined ? Infinity : cues?.[part + 1] ?? Infinity;
+      if (start !== undefined) {
+        const backup = await textbookPlayer.play({ url: voiceClipUrl(key), start, end },
+          now => mark(verseInRecording(key, 'bundled', now)));
+        if (myToken !== this.playToken) return;
+        if (backup.status === 'ended') { soundEngine.duckBgm(false); return; }
+      }
+      if (single) {
+        await this.playSpeechSynthesis(single.text, myToken, safetyMs);
+        return;
+      }
 
       // Some system voices omit word-boundary events. Start each verse on actual utterance playback.
       const firstText = clip.verses[0].text.replace(/[，。！？]+$/, '');

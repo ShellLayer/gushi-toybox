@@ -4,8 +4,15 @@ import { grade3Voices } from './grade3';
 import { grade4Voices } from './grade4';
 import { questionVoices } from './verseQuestions';
 
+const directions: Partial<Record<StickerId, string>> = {
+  fish_east: '小鱼在荷叶的右边，找找看。',
+  fish_west: '小鱼在荷叶的左边，找找看。',
+  fish_south: '小鱼在荷叶的下面，找找看。',
+  fish_north: '小鱼在荷叶的上面，找找看。',
+};
+
 const gardenClues = Object.fromEntries(STICKER_LIST.map(sticker =>
-  [`garden_find_${sticker.id}`, `在这两张画里，找一找${sticker.name.replace('画印', '')}。`],
+  [`garden_find_${sticker.id}`, directions[sticker.id] ?? `在这两张画里，找一找${sticker.name.replace('画印', '')}。`],
 )) as Record<`garden_find_${StickerId}`, string>;
 
 export const VOICE_MANIFEST = {
@@ -26,12 +33,31 @@ export const VOICE_MANIFEST = {
   mic_praise: '看，荷花为你开了！去领这首诗的小贴纸吧。',
   sticker_unlock: '你收到了诗里的贴纸！去百宝园，把它们摆进自己的画里吧。',
   sticker_repeat: '这首诗又读了一遍，送你一朵小红花！点贴纸，去百宝园接着玩吧。',
-  garden_welcome: '点一张贴纸，听整首诗。点小耳朵，听诗找画。点拼图，把贴纸放回画里。',
-  garden_place: '把下面的贴纸，拖到画里一样的影子上。也可以先点贴纸，再点它的影子。',
+  garden_title_yonge: '《咏鹅》。',
+  garden_title_jiangnan: '《江南》。',
+  garden_title_chunxiao: '《春晓》。',
+  garden_title_jingyesi: '《静夜思》。',
+  garden_title_xiaochi: '《小池》。',
+  garden_title_dengquelou: '《登鹳雀楼》。',
+  garden_title_yongliu: '《咏柳》。',
+  garden_title_shanxing: '《山行》。',
+  garden_title_wangtianmenshan: '《望天门山》。',
+  garden_title_jueju: '《绝句》。',
+  garden_title_huichong: '《惠崇春江晚景》。',
+  garden_title_mujiangyin: '《暮江吟》。',
+  garden_title_tixilinbi: '《题西林壁》。',
+  garden_title_sishitianyuan: '《四时田园杂兴（其二十五）》。',
+  garden_title_suxinshi: '《宿新市徐公店》。',
+  garden_welcome: '点贴纸，听一句。点绿色的三角形，听整首诗。',
+  garden_demo: '来玩大白鹅的贴纸吧。点一张画，听一句诗。点绿色的三角形，听整首诗。',
+  garden_place: '看看画里的影子，点一下和它一样的贴纸。',
   garden_place_retry: '再看看影子的样子，换一个试试。',
   garden_placed: '贴好啦！一起来听整首诗吧。',
-  garden_retry: '再看看两张画，听听要找什么。',
-  garden_found: '找到了！把这首诗连起来听一遍吧。',
+  garden_retry: '没关系，再听一听。',
+  garden_found: '都找到了！我们一起听整首诗吧。',
+  garden_find: '听一句诗，选一张画。',
+  garden_complete: '贴纸都亮啦！一起来听整首诗吧。',
+  garden_arrange: '想多贴一张，点加号。想收好它，点减号。',
   garden_empty: '百宝园等着你的第一张画呢。点中间的按钮，一起去找大白鹅吧！',
   sleep_guard: '大白鹅盖好小被子了。让眼睛也休息一下，看看窗外远处的风景吧。',
 

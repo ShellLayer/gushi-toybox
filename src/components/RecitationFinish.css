@@ -109,6 +109,9 @@
 }
 .reward-artwork button:hover svg, .reward-artwork button:focus-visible svg { filter: drop-shadow(0 3px 6px #73502345); }
 .reward-artwork button:active svg { transform: scale(.95); }
+.reward-stage .reward-artwork { gap: clamp(5px,1cqw,12px); margin-block: 16px 20px; }
+.reward-stage .reward-artwork button { padding: 0; flex: 0 0 21%; max-width: 112px; }
+.reward-stage .reward-artwork svg { width: 100%; height: auto; }
 @media (orientation: portrait) {
   .stage-frame:has(.mic-stage .mic-own) > .reading-notice { bottom: 120px; }
   .mic-stage { grid-template-rows: auto clamp(190px, 66cqw, 350px) auto; }
@@ -125,5 +128,6 @@
   .mic-heading .poem-verses span { font-size: 14px; padding: 1px 2px; }
   .reward-stage .reward-card { width: 100%; padding: 12px; }
   .reward-stage .reward-artwork { margin: 8px 0 12px; }
-  .reward-stage .reward-artwork svg { width: min(19cqw, 25dvh); height: auto; }
+  .reward-stage .reward-artwork button { flex-basis: min(11.6cqw, 21dvh); }
+  .reward-stage .reward-actions { gap: 9px; }
 }

@@ -1,3 +1,4 @@
+import { stickersFor } from './stickers';
 import type { PoemConfig, PoemId, PoemLine, ReadingClip, TimedVerse } from '../types';
 import { VOICE_MANIFEST, type VoiceKey } from './voiceManifest';
 
@@ -42,7 +43,7 @@ export const POEMS: Record<PoemId, PoemConfig> = {
       line('yonge_3', 'yonge_hint_3', [21.64, 24.66]),
       line('yonge_4', 'yonge_hint_4', [24.84, 28.9]),
     ],
-    rewardStickers: ['goose', 'lotus_flower'],
+    rewardStickers: stickersFor('yonge'),
     themeColor: '#74C0BC',
     accentColor: '#E56B55',
     bgGradient: ['#F9F6E8', '#DCEEE8'],
@@ -69,7 +70,7 @@ export const POEMS: Record<PoemId, PoemConfig> = {
       line('jiangnan_4', 'jiangnan_hint_south', [34.78, 38.05]),
       line('jiangnan_5', 'jiangnan_hint_north', [38.52, 43.03]),
     ],
-    rewardStickers: ['red_carp', 'lotus_leaf'],
+    rewardStickers: stickersFor('jiangnan'),
     themeColor: '#5E9A78',
     accentColor: '#F29398',
     bgGradient: ['#F7F4E4', '#D7ECE1'],
@@ -94,7 +95,7 @@ export const POEMS: Record<PoemId, PoemConfig> = {
       line('chunxiao_3', 'chunxiao_hint_3', [20.89, 24.14]),
       line('chunxiao_4', 'chunxiao_hint_4', [24.3, 29]),
     ],
-    rewardStickers: ['oriole', 'peach_blossom'],
+    rewardStickers: stickersFor('chunxiao'),
     themeColor: '#F29398',
     accentColor: '#F5CE5B',
     bgGradient: ['#FDF5EC', '#F9E6E2'],
@@ -114,7 +115,7 @@ export const POEMS: Record<PoemId, PoemConfig> = {
       line('jingyesi_3', 'jingyesi_hint_3', [30.4, 33.56]),
       line('jingyesi_4', 'jingyesi_hint_4', [34.57, 40.05]),
     ],
-    rewardStickers: ['moonlight', 'hometown_window'],
+    rewardStickers: stickersFor('jingyesi'),
     themeColor: '#637E97', accentColor: '#D9C18C', bgGradient: ['#E4ECF0', '#D3DDE5'],
   },
   xiaochi: {
@@ -132,7 +133,7 @@ export const POEMS: Record<PoemId, PoemConfig> = {
       line('xiaochi_3', 'xiaochi_hint_3', [30.36, 35.02]),
       line('xiaochi_4', 'xiaochi_hint_4', [35.42, 41.3]),
     ],
-    rewardStickers: ['dragonfly', 'lotus_bud'],
+    rewardStickers: stickersFor('xiaochi'),
     themeColor: '#529785', accentColor: '#CF805F', bgGradient: ['#EFF3DF', '#CDE4D6'],
   },
   dengquelou: {
@@ -150,7 +151,7 @@ export const POEMS: Record<PoemId, PoemConfig> = {
       line('dengquelou_3', 'dengquelou_hint_3', [24.56, 27.57]),
       line('dengquelou_4', 'dengquelou_hint_4', [27.72, 31.36]),
     ],
-    rewardStickers: ['sunset', 'stork_tower'],
+    rewardStickers: stickersFor('dengquelou'),
     themeColor: '#C28952', accentColor: '#AE5144', bgGradient: ['#FAE6D3', '#ECD0A7'],
   },
   yongliu: {
@@ -168,7 +169,7 @@ export const POEMS: Record<PoemId, PoemConfig> = {
       line('yongliu_3', 'yongliu_hint_3', [22.94, 26.78]),
       line('yongliu_4', 'yongliu_hint_4', [26.84, 32.37]),
     ],
-    rewardStickers: ['willow_tree', 'spring_scissors'],
+    rewardStickers: stickersFor('yongliu'),
     themeColor: '#7F985A', accentColor: '#BE9655', bgGradient: ['#F4F2DB', '#DEE7C7'],
   },
   ...grade3Poems,

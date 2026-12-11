@@ -45,6 +45,8 @@
     if (garden) {
       let starts = 0, player;
       const seen = [];
+      const stickers = ['stone_path', 'shanxing_companion', 'maple_cart', 'shanxing_stamp'];
+      const lit = [];
       const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function() {
         if (this.src.endsWith('/shanxing_full.mp3')) { starts++; player = this; }
@@ -52,8 +54,12 @@
       };
       const sample = setInterval(() => {
         if (!player || player.paused || player.muted || player.seeking || player.readyState < 2) return;
-        const verse = document.querySelector('.garden-page .poem-verses [aria-current]')?.textContent;
-        if (verse && verse !== seen.at(-1)) seen.push(verse);
+        const verse = document.querySelector('.sticker-garden .poem-verses [aria-current]')?.textContent;
+        if (verse && verse !== seen.at(-1)) {
+          seen.push(verse);
+          const highlighted = document.querySelectorAll('.garden-token[data-lit="true"]');
+          lit.push(highlighted.length === 1 ? highlighted[0].dataset.sticker : null);
+        }
       }, 40);
       try {
         await tap('听全诗');
@@ -66,7 +72,8 @@
         await tap('听全诗');
         await wait(() => seen.length === 8 && button('听全诗'), 'Replay after the end');
         if (starts !== 2 || seen.slice(4).join('') !== seen.slice(0, 4).join('')) throw Error('Replay cues: ' + seen);
-        await report('Safari heard one continuous take with four highlighted verses across two taps');
+        if (lit.join() !== [...stickers, ...stickers].join()) throw Error('Sticker order: ' + lit);
+        await report('Safari heard two continuous takes with four matching verse stickers each');
         button('返回选诗').click();
         await tap('听《江南》');
         await tap('听备用朗读');

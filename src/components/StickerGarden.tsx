@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
-import { Check, ChevronLeft, ChevronRight, Ear, Home, Minus, Play, Plus, Puzzle, RotateCcw, Square, Volume2, X } from 'lucide-react';
-import { POEM_LIST, STICKERS, TEXTBOOK_CLIPS } from '../data/poems';
+import { Check, ChevronLeft, ChevronRight, Ear, Home, Minus, Move, Play, Plus, Puzzle, RotateCcw, Square, Volume2, X } from 'lucide-react';
+import { POEM_LIST, POEMS, STICKERS } from '../data/poems';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
+import { classroomMuted } from '../classroom';
 import type { PlacedSticker, PoemConfig, PoemId, ProgressState, StickerId } from '../types';
 import { artworkUrl } from '../utils/assetUrls';
 import { clientToSvgPoint } from '../utils/svgPoint';
-import { PaintedMotif, StickerArt } from './StickerArt';
-import { PoemVerses } from './PoemHeaderCard';
+import { StickerArt, StickerPicture } from './StickerArt';
 import './StickerGarden.css';
 
 interface StickerGardenProps {
@@ -18,67 +18,51 @@ interface StickerGardenProps {
   onBackHome: () => void;
 }
 
-type Activity = 'idle' | 'full' | 'find' | 'found' | 'place' | 'placed';
+type Game = 'find' | 'place';
+type Activity = 'idle' | 'full' | 'arrange' | Game;
+
 type Point = { x: number; y: number };
 
 function onPaper(item: PlacedSticker): PlacedSticker {
-  return { ...item, x: Math.max(70, Math.min(930, item.x)), y: Math.max(70, Math.min(555, item.y)) };
+  return { ...item, x: Math.max(80, Math.min(920, item.x)), y: Math.max(80, Math.min(545, item.y)) };
 }
 
-// An album has at most four stickers. Resolve collisions on release or when displaying a stacked legacy album.
+// Keep saved positions whenever possible, including the two-sticker albums created by earlier versions.
 function freeSpot(item: PlacedSticker, placed: PlacedSticker[]) {
   const origin = onPaper(item);
   const available = ({ x, y }: Point) => placed.every(other =>
-    other.instanceId === item.instanceId || Math.hypot(other.x - x, other.y - y) >= 134);
+    other.instanceId === item.instanceId || Math.hypot(other.x - x, other.y - y) >= 155);
   if (available(origin)) return origin;
-  for (const distance of [142, 284, 426]) {
+  for (const distance of [160, 320, 480, 640]) {
     for (let i = 0; i < 12; i++) {
       const angle = i * Math.PI / 6;
       const candidate = onPaper({ ...origin, x: origin.x + Math.cos(angle) * distance, y: origin.y + Math.sin(angle) * distance });
       if (available(candidate)) return candidate;
     }
   }
+  // Even the seven-verse page with every duplicate fits a 6 by 4 grid.
+  for (let y = 80; y <= 545; y += 155) {
+    for (let x = 80; x <= 920; x += 168) {
+      if (available({ x, y })) return { ...origin, x, y };
+    }
+  }
   return origin;
 }
 
-interface BoardProps {
+interface AlbumProps {
   poem: PoemConfig;
-  ids: StickerId[];
-}
-
-interface AlbumProps extends BoardProps {
-  activity: Activity;
-  clue: StickerId | null;
+  active: number;
   items: PlacedSticker[];
   onUpdate: StickerGardenProps['onUpdatePlaced'];
   onTap: (id: StickerId) => void;
 }
 
-function StickerAlbum({ poem, ids, activity, clue, items, onUpdate, onTap }: AlbumProps) {
+function StickerAlbum({ poem, active, items, onUpdate, onTap }: AlbumProps) {
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ pointerId: number; item: PlacedSticker; start: Point; moved: boolean } | null>(null);
   const [draft, setDraft] = useState<PlacedSticker | null>(null);
-  const verse = useSyncExternalStore(voiceManager.subscribeVerse, voiceManager.getVerse);
   const placed: PlacedSticker[] = [];
   for (const saved of items) placed.push(freeSpot(saved, placed));
-
-  function highlighted(id: StickerId) {
-    if (activity === 'found') return id === clue;
-    if (activity !== 'full' || verse?.poemId !== poem.id) return false;
-    const line = TEXTBOOK_CLIPS.get(STICKERS[id].voiceKey);
-    return line && verse.index >= line.firstVerse && verse.index < line.firstVerse + line.verses.length;
-  }
-
-  function tapTray(id: StickerId) {
-    const copies = placed.filter(item => item.stickerId === id);
-    if (activity === 'idle' && copies.length < 2) {
-      const { defaultX, defaultY } = STICKERS[id];
-      const copy = { instanceId: `${id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        stickerId: id, x: copies[0]?.x ?? defaultX, y: copies[0]?.y ?? defaultY, scale: 1 };
-      onUpdate(freeSpot(copy, placed), 'add');
-    }
-    onTap(id);
-  }
 
   function startDrag(event: PointerEvent<SVGGElement>, item: PlacedSticker) {
     if (!event.isPrimary || event.button !== 0 || drag.current) return;
@@ -99,7 +83,7 @@ function StickerAlbum({ poem, ids, activity, clue, items, onUpdate, onTap }: Alb
     // Count finger jitter in screen pixels, independent of the painting's scale.
     if (!gesture.moved && Math.hypot(event.clientX - gesture.start.x, event.clientY - gesture.start.y) < 8) return;
     gesture.moved = true;
-    if (activity === 'idle' || activity === 'full') setDraft(dragPosition(event, gesture));
+    setDraft(dragPosition(event, gesture));
   }
 
   function endDrag(event: PointerEvent, cancelled = false) {
@@ -109,13 +93,12 @@ function StickerAlbum({ poem, ids, activity, clue, items, onUpdate, onTap }: Alb
     setDraft(null);
     if (cancelled) return;
     if (!gesture.moved) { onTap(gesture.item.stickerId); return; }
-    if (activity === 'find' || activity === 'found') return;
     const drop = freeSpot(dragPosition(event, gesture), placed);
     onUpdate(drop, 'move');
-    if (activity === 'idle') soundEngine.playByType(STICKERS[drop.stickerId].soundType);
+    if (active < 0) soundEngine.playByType(STICKERS[drop.stickerId].soundType);
   }
 
-  return <>
+  return (
     <svg ref={svg} viewBox="0 0 1000 625" className="garden-canvas" aria-label={poem.title + '的贴纸画'}
       onPointerMove={move} onPointerUp={e => endDrag(e)} onPointerCancel={e => endDrag(e, true)}
       onLostPointerCapture={e => endDrag(e, true)}>
@@ -123,292 +106,366 @@ function StickerAlbum({ poem, ids, activity, clue, items, onUpdate, onTap }: Alb
       {placed.map(item => (
         <g key={item.instanceId} transform={`translate(${item.x} ${item.y})`} role="button"
           aria-label={'画中的' + STICKERS[item.stickerId].name} tabIndex={0} className="garden-sticker"
-          data-lit={highlighted(item.stickerId)} opacity={draft?.instanceId === item.instanceId ? .2 : 1}
+          data-sticker={item.stickerId} data-lit={STICKERS[item.stickerId].verseIndex === active} opacity={draft?.instanceId === item.instanceId ? .2 : 1}
           onPointerDown={e => startDrag(e, item)} onClick={e => { if (e.detail === 0) onTap(item.stickerId); }}
           onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(item.stickerId); } }}>
-          <circle r="69" fill="transparent" />
-          <g transform="translate(-63 -63)"><StickerArt stickerId={item.stickerId} size={126} /></g>
+          <circle r="79" fill="transparent" />
+          <g transform="translate(-76 -76)"><StickerArt stickerId={item.stickerId} size={152} /></g>
         </g>
       ))}
-      {draft && <g transform={`translate(${draft.x - 69} ${draft.y - 69})`} pointerEvents="none" className="garden-lift">
-        <StickerArt stickerId={draft.stickerId} size={138} />
+      {draft && <g transform={`translate(${draft.x - 81} ${draft.y - 81})`} pointerEvents="none" className="garden-lift">
+        <StickerArt stickerId={draft.stickerId} size={162} />
       </g>}
     </svg>
-    <div className="garden-tray" role="group" aria-label="本诗贴纸">
-      {ids.map(id => {
-        const copies = placed.filter(item => item.stickerId === id);
-        const extra = copies[1];
-        const name = STICKERS[id].name;
-        return <div className="garden-tray-item" key={id}>
-          <button type="button" aria-label={name} className="garden-token" data-lit={highlighted(id)} onClick={() => tapTray(id)}>
-            <StickerArt stickerId={id} size={54} /><span>{name}</span>
-            {activity === 'idle' && !extra && <Plus className="garden-plus" aria-hidden="true" />}
-            {activity === 'found' && id === clue && <Check className="garden-tick" aria-hidden="true" />}
-          </button>
-          {extra && (activity === 'idle' || activity === 'full') && <button type="button" className="garden-put-away"
-            aria-label={`收起多贴的${name}`} onClick={() => onUpdate(extra, 'remove')}><Minus aria-hidden="true" /></button>}
-        </div>;
-      })}
-    </div>
-  </>;
+  );
 }
 
-interface PuzzleProps extends BoardProps {
-  onFeedback: (message: string) => void;
-  onComplete: () => void;
+interface RoundProps {
+  poem: PoemConfig;
+  kind: Game;
+  index: number;
+  solved: boolean;
+  retry: boolean;
+  onChoose: (id: StickerId) => void;
+  onReplay: () => void;
 }
 
-// Percentage positions in the original paintings, independent of the album's saved sticker positions.
-const puzzleSpots: Record<StickerId, [number, number]> = {
-  goose: [42, 61], lotus_flower: [88, 37],
-  red_carp: [47, 64], lotus_leaf: [18, 47],
-  oriole: [69, 50], peach_blossom: [22, 19],
-  moonlight: [81, 17], hometown_window: [45, 30],
-  dragonfly: [83, 39], lotus_bud: [67, 58],
-  sunset: [22, 34], stork_tower: [88, 25],
-  willow_tree: [17, 46], spring_scissors: [65, 40],
-  shanxing_stamp: [80, 49], shanxing_companion: [53, 20],
-  wangtianmenshan_stamp: [55, 57], wangtianmenshan_companion: [33, 35],
-  jueju_stamp: [37, 49], jueju_companion: [74, 75],
-  huichong_stamp: [68, 43], huichong_companion: [30, 16],
-  mujiangyin_stamp: [86, 15], mujiangyin_companion: [21, 41],
-  tixilinbi_stamp: [74, 27], tixilinbi_companion: [36, 75],
-  sishitianyuan_stamp: [21, 66], sishitianyuan_companion: [24, 19],
-  suxinshi_stamp: [71, 29], suxinshi_companion: [28, 71],
-};
+function pairFor(ids: StickerId[], index: number): StickerId[] {
+  const right = ids[index];
+  // Place opposite directions side by side. Otherwise pick a visually different picture.
+  const opposite: Partial<Record<StickerId, StickerId>> = {
+    fish_east: 'fish_west', fish_west: 'fish_east', fish_north: 'fish_south', fish_south: 'fish_north',
+  };
+  const other = opposite[right] ?? ids[(index + 1 + Math.floor(Math.random() * (ids.length - 1))) % ids.length];
+  return Math.random() < .5 ? [right, other] : [other, right];
+}
 
-// A puzzle is a temporary picture. Finishing it never overwrites a child's own arrangement.
-function PicturePuzzle({ poem, ids, onFeedback, onComplete }: PuzzleProps) {
-  const [selected, setSelected] = useState<StickerId | null>(null);
-  const [matched, setMatched] = useState<StickerId[]>([]);
-  const [ghost, setGhost] = useState<Point | null>(null);
+function GardenRound({ poem, kind, index, solved, retry, onChoose, onReplay }: RoundProps) {
+  const ids = poem.rewardStickers;
+  const [pair] = useState(() => pairFor(ids, index));
+  const target = ids[index];
+  const goal = STICKERS[target];
   const board = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
+  const drag = useRef<{ id: StickerId; pointerId: number; x: number; y: number } | null>(null);
+  const [ghost, setGhost] = useState<Point | null>(null);
+  const isPuzzle = kind === 'place';
 
-  function match(target: StickerId, token: StickerId | null) {
-    if (!token) { onFeedback('先点下面的贴纸'); void voiceManager.speakGuidance('garden_place'); return; }
-    if (matched.includes(token)) return;
-    if (target !== token) {
-      onFeedback('再看看影子的形状');
-      void voiceManager.speakGuidance('garden_place_retry');
-      return;
-    }
-    voiceManager.stopSpeech();
-    setSelected(null);
-    setMatched([...matched, target]);
-    if (matched.length + 1 === ids.length) onComplete();
-    else {
-      soundEngine.playByType(STICKERS[target].soundType);
-      onFeedback('贴好一张，再找一张');
-    }
-  }
-
-  function pick(id: StickerId) {
-    setSelected(id);
-    onFeedback('点画里一样的影子');
-  }
-
-  function dragToken(event: PointerEvent<HTMLButtonElement>) {
+  function follow(event: PointerEvent<HTMLButtonElement>) {
     const start = drag.current;
-    if (!start || start.pointerId !== event.pointerId || !board.current) return;
-    if (!start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
-    start.moved = true;
+    if (!start || event.pointerId !== start.pointerId || !board.current) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 10 && !ghost) return;
     const rect = board.current.getBoundingClientRect();
     setGhost({ x: event.clientX - rect.left, y: event.clientY - rect.top });
   }
 
-  function drop(event: PointerEvent<HTMLButtonElement>, id: StickerId) {
+  function release(event: PointerEvent<HTMLButtonElement>, cancel = false) {
     const start = drag.current;
     if (!start || start.pointerId !== event.pointerId) return;
     drag.current = null;
     setGhost(null);
-    if (!start.moved || !board.current) return;
+    if (cancel || !board.current) return;
     const rect = board.current.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width * 1000;
-    const y = (event.clientY - rect.top) / rect.height * 625;
-    const slot = ids.find(other => {
-      const [left, top] = puzzleSpots[other];
-      return Math.hypot(x - left * 10, y - top * 6.25) < 96;
-    });
-    if (slot) match(slot, id);
-    else onFeedback('也可以点一下画里的影子');
+    const tap = Math.hypot(event.clientX - start.x, event.clientY - start.y) < 16;
+    // Any drop inside the painting snaps to the one open space.
+    if (tap || (event.clientY < rect.bottom + 18 && event.clientY >= rect.top - 18
+      && event.clientX >= rect.left - 15 && event.clientX <= rect.right + 15)) onChoose(start.id);
   }
 
   return <>
     <div className="garden-puzzle" ref={board} style={{ backgroundImage: `url("${artworkUrl(poem.id)}")` }}>
-      {ids.map(id => {
-        const { name } = STICKERS[id];
-        const [left, top] = puzzleSpots[id];
-        const done = matched.includes(id);
-        return <button key={id} type="button" className="garden-slot" disabled={done}
-          aria-label={name + (done ? '已贴好' : '的影子')} onClick={() => match(id, selected)}
-          style={{ left: left + '%', top: top + '%' }}>
-          <svg viewBox="0 0 120 120" aria-hidden="true"><PaintedMotif id={id} x={8} y={8} width={104} /></svg>
-          {done && <Check className="garden-tick" aria-hidden="true" />}
-        </button>;
+      {ids.slice(0, index + Number(solved)).map(id => {
+        const { defaultX, defaultY } = STICKERS[id];
+        return <div key={id} className="garden-stuck" style={{ left: defaultX / 10 + '%', top: defaultY / 6.25 + '%' }}>
+          <StickerArt stickerId={id} />
+        </div>;
       })}
-      {ghost && selected && <div className="garden-ghost" style={{ left: ghost.x, top: ghost.y }}>
-        <StickerArt stickerId={selected} size={58} />
+      {!solved && isPuzzle && <button type="button" className="garden-slot" aria-label={goal.name + '的影子'}
+        onClick={onReplay} style={{ left: goal.defaultX / 10 + '%', top: goal.defaultY / 6.25 + '%' }}>
+        <svg viewBox="0 0 120 120" aria-hidden="true"><StickerPicture id={target} /></svg>
+      </button>}
+      {!solved && !isPuzzle && <button type="button" className="garden-hear" onClick={onReplay} aria-label="再听这句">
+        <Volume2 aria-hidden="true" />
+      </button>}
+      {ghost && drag.current && <div className="garden-ghost" style={{ left: ghost.x, top: ghost.y }}>
+        <StickerArt stickerId={drag.current.id} size={90} />
       </div>}
     </div>
-    <div className="garden-tray" role="group" aria-label="拼图贴纸">
-      {ids.map(id => (
-        <button key={id} type="button" className="garden-token" aria-label={STICKERS[id].name}
-          disabled={matched.includes(id)} aria-pressed={selected === id}
-          onPointerDown={event => {
-            if (!event.isPrimary || event.button !== 0 || drag.current) return;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-            pick(id);
-          }}
-          onPointerMove={dragToken} onPointerUp={e => drop(e, id)}
-          onLostPointerCapture={e => {
-            if (drag.current?.pointerId === e.pointerId) { drag.current = null; setGhost(null); }
-          }}
-          onClick={e => { if (e.detail === 0) pick(id); }}>
-          <StickerArt stickerId={id} size={54} /><span>{STICKERS[id].name}</span>
-          {matched.includes(id) && <Check className="garden-tick" aria-hidden="true" />}
-        </button>
-      ))}
+    <div className="garden-choices" role="group" aria-label="选一张贴纸">
+      {pair.map(id => <button type="button" key={id} aria-label={STICKERS[id].name}
+        data-sticker={id} data-help={retry && id === target} data-success={solved && id === target}
+        disabled={solved || (retry && id !== target)}
+        onPointerDown={event => {
+          if (!isPuzzle || !event.isPrimary || event.button !== 0 || drag.current) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+        }}
+        onPointerMove={follow} onPointerUp={event => release(event)}
+        onLostPointerCapture={event => release(event, true)} onPointerCancel={event => release(event, true)}
+        onClick={event => { if (!isPuzzle || event.detail === 0) onChoose(id); }}>
+        <StickerArt stickerId={id} size={102} />
+        {solved && id === target && <Check className="garden-tick" />}
+      </button>)}
     </div>
   </>;
 }
 
-export function StickerGarden({ progress, initialPoem, onUpdatePlaced, onStartPoem, onBackHome }: StickerGardenProps) {
-  const albums = POEM_LIST.filter(poem => poem.rewardStickers.some(id => progress.unlockedStickers.includes(id)));
-  const lastOwned = progress.unlockedStickers.at(-1);
-  const [selected, setSelected] = useState<PoemId>(() => initialPoem
-    ?? [...progress.completedPoems].reverse().find(id => albums.some(poem => poem.id === id))
-    ?? (lastOwned && STICKERS[lastOwned]?.poemId) ?? 'yonge');
-  const poem = albums.find(item => item.id === selected) ?? albums[0];
-  const page = albums.findIndex(item => item.id === poem?.id);
-  const ids = poem?.rewardStickers.filter(id => progress.unlockedStickers.includes(id)) ?? [];
-  const items = progress.placedStickers.filter(item => ids.includes(item.stickerId));
-  const [activity, setActivity] = useState<Activity>('idle');
-  const [clue, setClue] = useState<StickerId | null>(null);
-  const [feedback, setFeedback] = useState('');
-  const sequence = useRef(0);
-  const hasAlbum = !!poem;
-  const inPuzzle = activity === 'place' || activity === 'placed';
+interface PageProps {
+  poem: PoemConfig;
+  items: PlacedSticker[];
+  onUpdate: StickerGardenProps['onUpdatePlaced'];
+  onBack: () => void;
+  previous?: () => void;
+  next?: () => void;
+  demo?: boolean;
+  turned: boolean;
+  onStart: () => void;
+}
 
-  function stop() {
-    sequence.current++;
+function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turned, onStart }: PageProps) {
+  const ids = poem.rewardStickers;
+  const verses = poem.lines.flatMap(line => line.verses);
+  const reading = useSyncExternalStore(voiceManager.subscribeVerse, voiceManager.getVerse);
+  const active = reading?.poemId === poem.id ? reading.index : -1;
+  const [activity, setActivity] = useState<Activity>('idle');
+  const [heard, setHeard] = useState<StickerId[]>([]);
+  const [round, setRound] = useState(0);
+  const [retry, setRetry] = useState(false);
+  const [solved, setSolved] = useState(false);
+  const [selected, setSelected] = useState<StickerId | null>(null);
+  const [celebrating, setCelebrating] = useState(false);
+  const playingAll = activity === 'full';
+  const game = activity === 'find' || activity === 'place' ? activity : null;
+  const editing = activity === 'arrange';
+  const turn = useRef(0);
+  const pending = useRef<Promise<void> | null>(null);
+  const clueHeard = useRef(false);
+  const locked = useRef(false);
+
+  function changeMode(next: Activity) {
+    ++turn.current;
     voiceManager.stopSpeech();
-    setActivity('idle');
-    setFeedback('');
+    locked.current = false;
+    pending.current = null;
+    clueHeard.current = false;
+    setActivity(next);
+    setRetry(false);
+    setSolved(false);
+    setCelebrating(false);
+    setSelected(null);
+    setRound(0);
+    setHeard([]);
   }
 
   useEffect(() => {
-    setClue(null);
-    setActivity('idle');
-    setFeedback('');
-    return () => { sequence.current++; voiceManager.stopSpeech(); };
-  }, [poem?.id]);
-
-  useEffect(() => {
-    void voiceManager.speakGuidance(hasAlbum ? 'garden_welcome' : 'garden_empty');
-  }, [hasAlbum]);
+    if (turned && !demo) void voiceManager.speakGuidance(`garden_title_${poem.id}`);
+    else void voiceManager.speakGuidance(demo ? 'garden_demo' : 'garden_welcome');
+    const hide = () => { if (document.hidden) changeMode('idle'); };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      turn.current++;
+      document.removeEventListener('visibilitychange', hide);
+      voiceManager.stopSpeech();
+    };
+  }, [demo, poem.id, turned]);
 
   async function playFull() {
-    if (!poem || activity === 'full') return;
-    const turn = ++sequence.current;
-    setActivity('full');
-    setFeedback('');
+    changeMode('full');
+    const ticket = turn.current;
     await voiceManager.speak(poem.fullVoiceKey);
-    if (turn === sequence.current) setActivity('idle');
+    if (ticket === turn.current) setActivity('idle');
   }
 
-  async function ask(target: StickerId, again = false) {
-    const turn = ++sequence.current;
-    setActivity('find');
-    setClue(target);
-    setFeedback(again ? '再听听，找一找' : '听诗句，找画里的贴纸');
-    if (again) await voiceManager.speakGuidance('garden_retry');
-    if (turn !== sequence.current) return;
-    await voiceManager.speak(STICKERS[target].voiceKey);
-    if (turn !== sequence.current) return;
-    setFeedback(`找一找${STICKERS[target].name.replace('画印', '')}`);
-    await voiceManager.speakGuidance(`garden_find_${target}`);
+  async function celebrate(ticket: number, key: 'garden_found' | 'garden_placed' | 'garden_complete') {
+    setCelebrating(true);
+    await voiceManager.speakGuidance(key);
+    if (ticket === turn.current) await playFull();
   }
 
-  function startGame() {
+  async function preview(id: StickerId) {
+    if (playingAll || celebrating || game || (selected === id && active >= 0)) return;
     soundEngine.unlockAudio();
-    if (activity === 'find' && clue) { void ask(clue); return; }
-    const other = ids.filter(id => id !== clue);
-    const choices = other.length ? other : ids;
-    void ask(choices[Math.floor(Math.random() * choices.length)]);
+    const ticket = ++turn.current;
+    setSelected(id);
+    await voiceManager.speakVerse(poem.id, STICKERS[id].verseIndex);
+    if (ticket !== turn.current) return;
+    setSelected(null);
+    if (editing || classroomMuted || heard.includes(id)) return;
+    const completed = [...heard, id];
+    setHeard(completed);
+    if (completed.length === ids.length) await celebrate(ticket, 'garden_complete');
   }
 
-  function togglePuzzle() {
-    stop();
-    if (inPuzzle) return;
-    setActivity('place');
-    setFeedback('把贴纸放到一样的影子上');
-    void voiceManager.speakGuidance('garden_place');
+  async function ask(index: number, first = false, again = false) {
+    const ticket = ++turn.current;
+    pending.current = null;
+    clueHeard.current = false;
+    if (first || again) await voiceManager.speakGuidance(first ? 'garden_find' : 'garden_retry');
+    if (ticket !== turn.current || locked.current) return;
+    pending.current = voiceManager.speakVerse(poem.id, index);
+    await pending.current;
+    if (ticket !== turn.current || locked.current) return;
+    pending.current = null;
+    clueHeard.current = true;
+    await voiceManager.speakGuidance(`garden_find_${ids[index]}`);
   }
 
-  async function celebrate(result: 'found' | 'placed') {
-    const turn = ++sequence.current;
-    setActivity(result);
-    setFeedback(result === 'found' && clue ? `找到${STICKERS[clue].name}了！` : '全部贴好啦！');
-    await voiceManager.speakGuidance(result === 'found' ? 'garden_found' : 'garden_placed');
-    if (turn === sequence.current) await playFull();
+  function startGame(kind: Game) {
+    changeMode(kind);
+    if (kind === 'find') void ask(0, true);
+    else void voiceManager.speakGuidance('garden_place');
   }
 
-  function tapSticker(id: StickerId) {
+  async function choose(id: StickerId) {
+    if (!game || locked.current) return;
     soundEngine.unlockAudio();
-    if (activity === 'find' && clue) {
-      if (id === clue) void celebrate('found');
-      else void ask(clue, true);
-    } else if (activity === 'idle') void playFull();
+    if (id !== ids[round]) {
+      setRetry(true);
+      if (game === 'find') void ask(round, false, true);
+      else void voiceManager.speakGuidance('garden_place_retry');
+      return;
+    }
+    locked.current = true;
+    setSolved(true);
+    const ticket = ++turn.current;
+    // If the child has already heard this line, do not repeat it over the next one.
+    if (game === 'find' && pending.current) await pending.current;
+    else if (game === 'place' || !clueHeard.current) await voiceManager.speakVerse(poem.id, round);
+    else voiceManager.stopSpeech();
+    if (ticket !== turn.current) return;
+    soundEngine.playPentatonicNote(round % 5);
+    if (round + 1 === ids.length) {
+      await celebrate(ticket, game === 'place' ? 'garden_placed' : 'garden_found');
+      return;
+    }
+    await new Promise(resolve => window.setTimeout(resolve, 440));
+    if (ticket !== turn.current) return;
+    locked.current = false;
+    setSolved(false);
+    setRetry(false);
+    setRound(round + 1);
+    if (game === 'find') void ask(round + 1);
   }
 
-  function explain() {
+  function replay() {
+    if (locked.current || celebrating || playingAll) return;
     soundEngine.unlockAudio();
-    if (activity === 'place') { void voiceManager.speakGuidance('garden_place'); return; }
-    if (activity === 'find' && clue) { void ask(clue); return; }
-    stop();
-    void voiceManager.speakGuidance(poem ? 'garden_welcome' : 'garden_empty');
+    if (game === 'find') void ask(round);
+    else if (game === 'place') void voiceManager.speakGuidance('garden_place');
+    else if (editing) void voiceManager.speakGuidance('garden_arrange');
+    else {
+      ++turn.current;
+      setSelected(null);
+      void voiceManager.speakGuidance(demo ? 'garden_demo' : 'garden_welcome');
+    }
   }
 
-  return (
-    <section className="sticker-garden" aria-label="古诗百宝园" data-activity={activity}>
-      <header className="garden-nav">
-        <button type="button" className="poem-tool" aria-label="返回选诗" onClick={onBackHome}><Home /></button>
-        <h1>古诗百宝园</h1>
-        <button type="button" className="poem-tool" aria-label="播报百宝园说明" onClick={explain}><Volume2 /></button>
-      </header>
-      {poem ? <div className="garden-spread" key={poem.id}>
-        <div className="garden-picture">
-          {inPuzzle ? <PicturePuzzle poem={poem} ids={ids} onFeedback={setFeedback} onComplete={() => void celebrate('placed')} />
-            : <StickerAlbum poem={poem} ids={ids} items={items} activity={activity} clue={clue}
-                onUpdate={onUpdatePlaced} onTap={tapSticker} />}
-        </div>
-        <div className="garden-page">
-          <nav className="garden-pages" aria-label="选择诗画">
-            <button type="button" aria-label="上一首诗画" disabled={page === 0} onClick={() => setSelected(albums[page - 1].id)}><ChevronLeft /></button>
-            <div><h2>{poem.title}</h2><small>{poem.dynastyAuthor}</small></div>
-            <button type="button" aria-label="下一首诗画" disabled={page === albums.length - 1} onClick={() => setSelected(albums[page + 1].id)}><ChevronRight /></button>
-          </nav>
-          <PoemVerses poem={poem} />
-          <div className="garden-actions">
-            <button type="button" className="garden-play" onClick={() => { soundEngine.unlockAudio(); if (activity === 'full') stop(); else void playFull(); }}>
-              {activity === 'full' ? <Square /> : <Play />}{activity === 'full' ? '停止朗读' : '听全诗'}
-            </button>
-            <button type="button" aria-pressed={activity === 'find'} onClick={startGame}>
-              {activity === 'find' ? <RotateCcw /> : <Ear />}{activity === 'find' ? '再听线索' : '听诗找画'}
-            </button>
-            <button type="button" aria-pressed={inPuzzle} onClick={togglePuzzle}>
-              {inPuzzle ? <X /> : <Puzzle />}{inPuzzle ? '收起拼图' : '贴回画里'}
-            </button>
+  function edit(id: StickerId) {
+    const copies = items.filter(item => item.stickerId === id);
+    if (copies[1]) onUpdate(copies[1], 'remove');
+    else {
+      const { defaultX, defaultY } = STICKERS[id];
+      const copy = { instanceId: id + '_' + Date.now() + '_' + Math.random().toString(36).slice(2),
+        stickerId: id, x: copies[0]?.x ?? defaultX, y: copies[0]?.y ?? defaultY, scale: 1 };
+      const placed: PlacedSticker[] = [];
+      for (const item of items) placed.push(freeSpot(item, placed));
+      onUpdate(freeSpot(copy, placed), 'add');
+    }
+    soundEngine.playSoftTap();
+  }
+
+  return <section className="sticker-garden" aria-label="古诗百宝园" data-activity={activity}
+    data-verse={game ? round : active} data-long={ids.length > 4}>
+    <header className="garden-nav">
+      <button type="button" className="poem-tool" aria-label="返回选诗" onClick={onBack}><Home /></button>
+      <h1>古诗百宝园</h1>
+      <button type="button" className="poem-tool" aria-label="播报百宝园说明" onClick={replay}
+        disabled={playingAll || celebrating}><Volume2 /></button>
+    </header>
+    <div className="garden-spread">
+      <div className="garden-picture">
+        {game ? <GardenRound key={game + round} kind={game} poem={poem} index={round} solved={solved}
+          retry={retry} onChoose={id => void choose(id)} onReplay={replay} />
+          : <StickerAlbum poem={poem} active={active} items={items} onUpdate={onUpdate} onTap={id => void preview(id)} />}
+      </div>
+      <div className="garden-page">
+        <nav className="garden-pages" aria-label="选择诗画">
+          <button type="button" aria-label="上一首诗画" disabled={!previous} onClick={previous}><ChevronLeft /></button>
+          <div><h2>{poem.title}</h2><small>{poem.dynastyAuthor}</small></div>
+          <button type="button" aria-label="下一首诗画" disabled={!next} onClick={next}><ChevronRight /></button>
+        </nav>
+        {game ? <div className="garden-round-info">
+          <div className="garden-steps" aria-label={`已完成${round + Number(solved)}句，共${ids.length}句`}>
+            {ids.map((id, i) => <i key={id} data-current={i === round} data-done={i < round || (solved && i === round)}>
+              {(i < round || (solved && i === round)) && <Check size={15} />}</i>)}
           </div>
-          <p className="garden-prompt" role="status">{feedback || (activity === 'full' ? '听一听，哪张贴纸亮了？' : '轻点听全诗，拖动摆贴纸')}</p>
+          <div className="poem-verses"><span aria-current={active === round ? 'true' : undefined}>{verses[round].text}</span></div>
+          <p className="garden-prompt" role="status">{celebrating ? '全都找到了！' : solved ? '贴好啦！'
+            : retry ? '试试亮起来的那张' : game === 'place' ? '点一点，贴到影子上' : '听一听，找一张画'}</p>
+        </div> : <div className="garden-lines poem-verses" aria-label="本诗贴纸">
+          {ids.map((id, i) => {
+            const extra = items.filter(item => item.stickerId === id).length > 1;
+            const def = STICKERS[id];
+            const lit = active === i;
+            return <div key={id} className="garden-line">
+              <button type="button" className="garden-token" aria-label={def.name} data-sticker={id}
+                data-lit={lit} data-waiting={selected === id && active < 0} onClick={() => void preview(id)}>
+                <StickerArt stickerId={id} size={60} />
+                <span data-active={lit} aria-current={lit ? 'true' : undefined}>{verses[i].text}</span>
+                {!editing && heard.includes(id) && <Check className="garden-tick" size={17}/>}
+              </button>
+              {editing && <button className="garden-edit" type="button"
+                aria-label={extra ? '收起多贴的' + def.name : '再贴一张' + def.name} onClick={() => edit(id)}>
+                {extra ? <Minus /> : <Plus />}
+              </button>}
+            </div>;
+          })}
+        </div>}
+        <div className="garden-actions">
+          <button type="button" className="garden-play" onClick={() => {
+            soundEngine.unlockAudio();
+            if (playingAll) changeMode('idle');
+            else void playFull();
+          }}>
+            {playingAll ? <Square /> : <Play />}{playingAll ? '停止朗读' : '听全诗'}
+          </button>
+          {game ? <>
+            <button type="button" onClick={replay} disabled={solved}><RotateCcw />{game === 'find' ? '再听线索' : '听提示'}</button>
+            <button type="button" onClick={() => changeMode('idle')}><X />回贴纸</button>
+          </> : <>
+            <button type="button" onClick={() => startGame('find')}><Ear />听诗找画</button>
+            <button type="button" onClick={() => startGame('place')}><Puzzle />贴回画里</button>
+          </>}
         </div>
-      </div> : <div className="garden-empty" style={{ backgroundImage: `url("${artworkUrl('yonge')}")` }}>
-        <div><StickerArt stickerId="goose" size={88} /><h2>去找第一张贴纸</h2>
-          <button type="button" className="garden-play" onClick={() => { soundEngine.unlockAudio(); onStartPoem('yonge'); }}><Play />玩《咏鹅》</button>
-        </div>
-      </div>}
-    </section>
-  );
+        {!game && <div className="garden-foot">
+          <p className="garden-prompt" role="status">{celebrating ? '都听过啦！' : playingAll ? '听一听，哪张画亮了？'
+            : editing ? '加一张，或收起一张' : demo ? '先来玩一玩《咏鹅》' : '点图听一句，拖动摆贴纸'}</p>
+          {demo ? <button type="button" onClick={onStart}>玩《咏鹅》</button> :
+            !playingAll && !celebrating && <button type="button" aria-pressed={editing} onClick={() => {
+              changeMode(editing ? 'idle' : 'arrange');
+              if (!editing) void voiceManager.speakGuidance('garden_arrange');
+            }}>{editing ? <Check /> : <Move />}{editing ? '完成' : '整理贴纸'}</button>}
+        </div>}
+      </div>
+    </div>
+  </section>;
+}
+
+export function StickerGarden({ progress, initialPoem, onUpdatePlaced, onStartPoem, onBackHome }: StickerGardenProps) {
+  const albums = POEM_LIST.filter(poem => poem.rewardStickers.some(id => progress.unlockedStickers.includes(id)));
+  const [selected, setSelected] = useState<PoemId>(() => initialPoem
+    ?? [...progress.completedPoems].reverse().find(id => albums.some(poem => poem.id === id))
+    ?? albums[0]?.id ?? 'yonge');
+  const poem = albums.find(item => item.id === selected) ?? albums[0] ?? POEMS.yonge;
+  const [turned, setTurned] = useState(false);
+  function turnPage(id: PoemId) { setTurned(true); setSelected(id); }
+  const page = albums.findIndex(item => item.id === poem.id);
+  const [samples, setSamples] = useState<PlacedSticker[]>(() => POEMS.yonge.rewardStickers.map(id => ({
+    instanceId: 'demo-' + id, stickerId: id, x: STICKERS[id].defaultX, y: STICKERS[id].defaultY, scale: 1,
+  })));
+  const items = page < 0 ? samples : progress.placedStickers.filter(item => poem.rewardStickers.includes(item.stickerId));
+  return <GardenPage key={page < 0 ? 'demo' : poem.id} poem={poem} items={items} demo={page < 0} turned={turned}
+    previous={page > 0 ? () => turnPage(albums[page - 1].id) : undefined}
+    next={page >= 0 && page < albums.length - 1 ? () => turnPage(albums[page + 1].id) : undefined}
+    onUpdate={page < 0 ? item => setSamples(old => old.map(p => p.instanceId === item.instanceId ? item : p)) : onUpdatePlaced}
+    onBack={onBackHome} onStart={() => onStartPoem(poem.id)} />;
 }

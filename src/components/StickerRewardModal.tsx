@@ -38,12 +38,11 @@ export function StickerRewardModal({ poemId, newlyUnlocked, onGoGarden, onBackHo
     <div className="reward-stage" style={{ backgroundImage: `linear-gradient(#fff6e02e, #eee2cd47), url("${artworkUrl(poemId)}")` }}>
       <section className="paper-card reward-card anim-pop" aria-labelledby="reward-heading">
         <h2 id="reward-heading">《{poem.title}》</h2>
-        <p><Flower2 aria-hidden="true" />{newStickers ? '收到了新贴纸！' : '又读了一遍，获得一朵小红花！'}</p>
+        <p><Flower2 aria-hidden="true" />{newStickers ? `收到了${poem.rewardStickers.length}张诗句贴纸！` : '又读了一遍，获得一朵小红花！'}</p>
         <div className="reward-artwork">
           {poem.rewardStickers.map(id =>
             <button key={id} type="button" aria-label={`带${STICKERS[id].name}去百宝园`} onClick={openGarden}>
               <StickerArt stickerId={id} size={126} />
-              <span>{STICKERS[id].name}</span>
             </button>
           )}
         </div>

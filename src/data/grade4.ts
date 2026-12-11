@@ -1,3 +1,4 @@
+import { stickersFor } from './stickers';
 import type { PoemConfig } from '../types';
 import { createPoemLine } from './poemLine';
 
@@ -66,7 +67,7 @@ export const grade4Poems = {
       createPoemLine(grade4Voices, 'mujiangyin_3', 'mujiangyin_hint_3', 32.81, 36.46),
       createPoemLine(grade4Voices, 'mujiangyin_4', 'mujiangyin_hint_4', 37.62, 43.68),
     ],
-    rewardStickers: ['mujiangyin_stamp', 'mujiangyin_companion'],
+    rewardStickers: stickersFor('mujiangyin'),
     themeColor: '#986247', accentColor: '#AE664E', bgGradient: ['#F6E8D3', '#D8E3DB'],
   },
   tixilinbi: {
@@ -83,7 +84,7 @@ export const grade4Poems = {
       createPoemLine(grade4Voices, 'tixilinbi_3', 'tixilinbi_hint_3', 21.77, 24.82),
       createPoemLine(grade4Voices, 'tixilinbi_4', 'tixilinbi_hint_4', 24.88, 30.33),
     ],
-    rewardStickers: ['tixilinbi_stamp', 'tixilinbi_companion'],
+    rewardStickers: stickersFor('tixilinbi'),
     themeColor: '#5D7783', accentColor: '#58795E', bgGradient: ['#E9EEE1', '#D5DFE5'],
   },
   sishitianyuan: {
@@ -100,7 +101,7 @@ export const grade4Poems = {
       createPoemLine(grade4Voices, 'sishitianyuan_3', 'sishitianyuan_hint_3', 30.02, 33.94),
       createPoemLine(grade4Voices, 'sishitianyuan_4', 'sishitianyuan_hint_4', 34.13, 39.17),
     ],
-    rewardStickers: ['sishitianyuan_stamp', 'sishitianyuan_companion'],
+    rewardStickers: stickersFor('sishitianyuan'),
     themeColor: '#8D8748', accentColor: '#B08344', bgGradient: ['#F4F1DC', '#DDE5C7'],
   },
   suxinshi: {
@@ -117,7 +118,7 @@ export const grade4Poems = {
       createPoemLine(grade4Voices, 'suxinshi_3', 'suxinshi_hint_3', 28.44, 31.86),
       createPoemLine(grade4Voices, 'suxinshi_4', 'suxinshi_hint_4', 31.95, 37.21),
     ],
-    rewardStickers: ['suxinshi_stamp', 'suxinshi_companion'],
+    rewardStickers: stickersFor('suxinshi'),
     themeColor: '#819149', accentColor: '#BD963E', bgGradient: ['#F5F3DD', '#DBE7C8'],
   },
 } satisfies Record<'mujiangyin' | 'tixilinbi' | 'sishitianyuan' | 'suxinshi', PoemConfig>;
