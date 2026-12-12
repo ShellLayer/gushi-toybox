@@ -84,10 +84,13 @@ async def eye_care(browser, base):
         await button(page, "关闭家长中心").click()
         await button(page, "听示范").click()
         await page.get_by_role("combobox", name="选诗").select_option("yonge")
-        await page.clock.run_for(295_000)
+        # Leave enough time for both official audio attempts before the five-minute guard.
+        # Browser time also advances during the real network request.
+        await page.clock.run_for(250_000)
         await button(page, "听全诗").click()
         await page.wait_for_function("testAudio.some(a => a.currentSrc.includes('cnr.cn') && !a.paused && !a.muted)")
-        await page.clock.run_for(5_500)
+        await expect(page.get_by_role("dialog", name="护眼休息")).to_have_count(0)
+        await page.clock.run_for(50_500)
         await expect(page.get_by_role("dialog", name="护眼休息")).to_be_visible()
         assert not await page.locator("dialog:modal").count()
         assert await page.evaluate("testAudio.filter(a => a.currentSrc.includes('cnr.cn')).every(a => a.paused)")
