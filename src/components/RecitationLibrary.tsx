@@ -1,3 +1,4 @@
+import { classroomMuted, requestClassroomSound } from '../classroom';
 import { verseInRecording } from '../audio/poemTiming';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
@@ -61,12 +62,12 @@ export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise
   const selectedDevice = selected && (shelfFiles?.get(fileKeyFor(selected)) ?? otherFiles?.get(fileKeyFor(selected)));
   const pendingPlay = useRef<string | null>(null);
   useEffect(() => {
-    if (pendingPlay.current !== key) pendingPlay.current = null;
+    if (classroomMuted || pendingPlay.current !== key) pendingPlay.current = null;
     if (pendingPlay.current && playRef.current && !playRef.current.disabled) {
       pendingPlay.current = null;
       playRef.current.click();
     }
-  }, [key, shelfFiles, selectedDevice]);
+  }, [key, shelfFiles, selectedDevice, classroomMuted]);
   useEffect(() => {
     indexRef.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
   }, [selected, openDetail]);
@@ -115,22 +116,23 @@ export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise
         </div>
         <div className="rec-kinds" role="group" aria-label="按内容筛选">{(['全部', ...ENTRY_KINDS] as const).map(k =>
           <button type="button" key={k} aria-pressed={kind === k} onClick={() => { setKind(k); reset(term); }}>{k}</button>)}</div>
-        {firstAudio && <button type="button" className="rec-start" disabled={!shelfFiles} onClick={() => selectAndPlay(firstAudio)}>
+        {classroomMuted && <button type="button" className="rec-start" onClick={requestClassroomSound}><Volume2 size={18} />开启声音</button>}
+        {!classroomMuted && firstAudio && <button type="button" className="rec-start" disabled={!shelfFiles} onClick={() => selectAndPlay(firstAudio)}>
           <Headphones size={18}/>从这里开始听</button>}
         <div className="rec-list" aria-label="本册篇目" ref={indexRef}>
           {list.map(item => {
             const playing = item === selected && shelfPlaying;
             return <div className="rec-row" key={entryKey(item)}>
             <button type="button" className="rec-title" aria-current={item === selected ? 'true' : undefined}
-              onClick={() => item.passage?.ranges?.length ? selectAndPlay(item) : select(item)}>
+              onClick={() => !classroomMuted && item.passage?.ranges?.length ? selectAndPlay(item) : select(item)}>
               {item.gameId && <img src={coverUrl(item.gameId)} alt="" loading="lazy" />}
               <span><strong>{item.title}</strong><small>{item.location}</small></span>
               {practised.includes(entryKey(item)) ? <Check size={17} aria-label="已练习" /> : <ChevronRight size={16}/>}
             </button>
-            <button type="button" className="rec-listen" onClick={() => selectAndPlay(item)} data-playing={playing || undefined}
+            {!classroomMuted && <button type="button" className="rec-listen" onClick={() => selectAndPlay(item)} data-playing={playing || undefined}
               aria-label={`${playing ? '暂停' : '听'}《${item.title}》${item.passage ? '要背的段落' : recording(item).type === 'guide' ? '跟读提示' : ''}`}>
               {playing ? <Pause size={18} aria-hidden="true" /> : <Volume2 size={20} aria-hidden="true" />}
-            </button>
+            </button>}
           </div>;
           })}
           {list.length === 0 && <p>本册没有匹配的篇目。可以换个词或选“全部”。</p>}
@@ -204,6 +206,14 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
   const listenLabel = { own: '听本机配音', official: item.passage ? '听整课示范' : '听示范朗读', supplement: '听整课范读', practice: '听辅助朗读', guide: '听跟读提示' }[clip.type];
 
   useEffect(() => () => { ++request.current; voiceManager.stopSpeech(); }, []);
+  useEffect(() => {
+    if (classroomMuted) {
+      repeatPassage.current = false;
+      setOptionsOpen(false);
+      stop();
+    }
+  }, [classroomMuted]);
+
   function stop() {
     ++request.current;
     voiceManager.stopSpeech();
@@ -298,10 +308,11 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
     {item.scope && revealed === null && <p className="rec-scope">{item.scope}</p>}
     {item.editionNote && <p className="rec-source-type">{item.editionNote}</p>}
     <div className="rec-actions rec-playback">
+      {classroomMuted ? <button type="button" onClick={requestClassroomSound}><Volume2 size={18} />开启声音</button> : <>
       {item.passage && <button type="button" className="rec-play" ref={playRef} disabled={!device || !localPassage} onClick={() => void listen('passage', passage)}>
         {playing === 'passage' ? <Pause size={17}/> : <Ear size={17}/>}{playing === 'passage' ? '暂停段落' : position.current?.mode === 'passage' ? '继续听段落' : '只听要背的段落'}</button>}
       <button type="button" ref={item.passage ? undefined : playRef} className={item.passage ? undefined : 'rec-play'} disabled={!device} onClick={() => void listen('full', [clip])}>
-        {playing === 'full' ? <Pause size={18}/> : <Headphones size={18}/>}{playing === 'full' ? '暂停朗读' : position.current?.mode === 'full' ? '继续听' : listenLabel}</button>
+        {playing === 'full' ? <Pause size={18}/> : <Headphones size={18}/>}{playing === 'full' ? '暂停朗读' : position.current?.mode === 'full' ? '继续听' : listenLabel}</button></>}
       {lines.length > 0 && <button type="button" aria-pressed={revealed !== null} onClick={() => {
         if (typeof position.current?.mode === 'number') stop();
         setRevealed(revealed === null ? 0 : null);
@@ -310,7 +321,7 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
     </div>
     {item.passage && <p className="rec-source-type">{item.passage.label} · {localPassage?.url || device?.range
       ? '本机段落录音' : item.passage.credit ?? (item.readingProvider ? `人教版同步范读 · ${item.readingProvider}` : passage.length ? '教材示范录音' : '请在下方录下这几段、导入配音，或从本机整课录音选段。')}
-      {passage.length > 0 && <label className="rec-loop"><input type="checkbox" onChange={e => { repeatPassage.current = e.target.checked; }}/>循环这一段</label>}</p>}
+      {!classroomMuted && passage.length > 0 && <label className="rec-loop"><input type="checkbox" onChange={e => { repeatPassage.current = e.target.checked; }}/>循环这一段</label>}</p>}
     {loading && <p className="rec-source-type" role="status">{loading === 'retry' ? '正在重新连接录音…' : '正在加载录音…'}</p>}
     {backupNotice && <p className="rec-source-type" role="status">{backupNotice}</p>}
     {failure && <p className="rec-error" role="status">{readingFailureMessage(failure)}。{page ? '也可以打开原录音页。' : ''}</p>}
@@ -330,7 +341,7 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
       {lines.slice(0, revealed ?? lines.length).map((line, i) => {
         const verse = verses?.[i];
         return <p key={i} aria-current={i === activeVerse ? 'true' : undefined}>
-          {verse && !ownAudio ? <button type="button" className="rec-verse" disabled={!device}
+          {!classroomMuted && verse && !ownAudio ? <button type="button" className="rec-verse" disabled={!device}
             aria-label={`${playing === i ? '暂停' : '朗读'}“${line}”`} onClick={() => void listen(i, [{
               url: clip.url, start: cues ? cues[i] : verse.start, end: cues ? cues[i + 1] ?? Infinity : verse.end,
             }])}>
@@ -353,7 +364,7 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
       {item.readingProvider && <a href="https://rjyst.peeavp.com.cn/yishiting/home/" target="_blank" rel="noreferrer" onClick={stop}>人教社配套音频入口<ExternalLink size={13}/></a>}
       {item.relatedReading && <a href={item.relatedReading.url} target="_blank" rel="noreferrer" onClick={stop}>{item.relatedReading.label}<ExternalLink size={13}/></a>}
       {game && <span>朗读 · {game.reader}</span>}</footer>
-    <details className="rec-own" ref={options} onToggle={event => {
+    {!classroomMuted && <details className="rec-own" ref={options} onToggle={event => {
       setOptionsOpen(event.currentTarget.open);
       if (!event.currentTarget.open) pausePreview.current();
     }}><summary>使用自家的教材配音</summary>
@@ -388,7 +399,7 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
           }}/>}
       </>}
       {fileMessage && <p role="status">{fileMessage}</p>}
-    </details>
+    </details>}
   </>;
 }
 

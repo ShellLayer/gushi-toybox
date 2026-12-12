@@ -111,7 +111,7 @@ export function VerseQuiz({ question, clue, spokenQuizzes, replaySignal, onConti
     </div>
     {result && <p role="status">{solved ? question.explanation : `再想想这句：“${clue.text}”`}</p>}
     {solved ? <button type="button" className="verse-question__continue" onClick={onContinue}>
-      <ArrowRight aria-hidden="true" />听全诗，去跟读</button>
+      <ArrowRight aria-hidden="true" />{classroomMuted ? '看全诗，去跟读' : '听全诗，去跟读'}</button>
       : guided && <button type="button" className="verse-question__confirm" disabled={selected === null}
         onClick={() => { if (selected !== null) answer(selected); }}><Check aria-hidden="true" />选这个</button>}
   </section>;

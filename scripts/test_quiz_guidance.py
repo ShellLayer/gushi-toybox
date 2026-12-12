@@ -123,7 +123,7 @@ async def quiet_modes(browser, base):
         frame = page.frame_locator('iframe')
         quiet = await reach_quiz(frame)
         await button(quiet, "舍不得错过傍晚的枫林").tap()
-        await expect(button(quiet, "听全诗，去跟读")).to_be_visible()
+        await expect(button(quiet, "看全诗，去跟读")).to_be_visible()
         assert not await page.frames[-1].evaluate("playLog.length")
         print("PASS saved parent preference and muted classroom", flush=True)
 

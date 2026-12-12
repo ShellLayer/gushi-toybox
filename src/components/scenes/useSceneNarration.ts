@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { voiceManager } from '../../audio/voiceManager';
+import { classroomMuted } from '../../classroom';
 import type { PoemConfig } from '../../types';
 
 export function useSceneNarration(
@@ -7,6 +8,7 @@ export function useSceneNarration(
 ) {
   const sequence = useRef(0);
   const previousReplay = useRef(replay);
+  const previousMute = useRef(classroomMuted);
   const initialStep = useRef(step);
   const completed = step >= poem.lines.length;
   const cancelHint = useCallback(() => { sequence.current += 1; }, []);
@@ -30,23 +32,26 @@ export function useSceneNarration(
   useEffect(() => {
     if (!completed) return;
     const turn = ++sequence.current;
-    void voiceManager.speak(poem.fullVoiceKey).then(() => {
+    void voiceManager.reviewPoem(poem.id).then(() => {
       if (sequence.current === turn) finish.current();
     });
     return cancelHint;
-  }, [completed, poem, replay, cancelHint]);
+  }, [completed, poem, replay, cancelHint, classroomMuted]);
 
   useEffect(() => {
-    if (previousReplay.current === replay) return;
+    const unmuted = previousMute.current && !classroomMuted;
+    previousMute.current = classroomMuted;
+    const replayLine = previousReplay.current !== replay;
+    if (!replayLine && !unmuted) return;
     previousReplay.current = replay;
     const line = poem.lines[step];
     if (!line || transitioning.current) return;
     const turn = ++sequence.current;
     void (async () => {
-      await voiceManager.speak(line.voiceKey);
+      if (replayLine) await voiceManager.speak(line.voiceKey);
       if (sequence.current === turn) await voiceManager.speak(line.hintKey);
     })();
-  }, [poem, step, replay, transitioning]);
+  }, [poem, step, replay, transitioning, classroomMuted]);
 
   return cancelHint;
 }

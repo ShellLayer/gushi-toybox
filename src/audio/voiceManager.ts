@@ -141,6 +141,27 @@ class VoiceManager {
     finally { if (this.playToken === token) this.showVerse(); }
   }
 
+  public async reviewPoem(poemId: PoemId) {
+    const poem = POEMS[poemId];
+    if (!classroomMuted) return this.speak(poem.fullVoiceKey);
+    this.stopSpeech();
+    const token = this.playToken;
+    const verses = poem.lines.flatMap(line => line.verses);
+    for (let index = 0; index < verses.length; index++) {
+      if (token !== this.playToken) return;
+      this.showVerse(poemId, index);
+      await new Promise<void>(resolve => {
+        this.activeResolve = resolve;
+        this.activeTimer = window.setTimeout(resolve, 1350);
+      });
+    }
+    if (token === this.playToken) {
+      this.activeResolve = null;
+      this.activeTimer = null;
+      this.showVerse();
+    }
+  }
+
   private async speakTake(key: VoiceKey, myToken: number, part?: number): Promise<void> {
     const clip = TEXTBOOK_CLIPS.get(key);
     const single = part === undefined ? undefined : clip?.verses[part];

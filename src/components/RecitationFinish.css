@@ -115,6 +115,7 @@
 @media (orientation: portrait) {
   .stage-frame:has(.mic-stage .mic-own) > .reading-notice { bottom: 120px; }
   .mic-stage { grid-template-rows: auto clamp(190px, 66cqw, 350px) auto; }
+  .tutu-classroom .mic-stage { grid-template-rows: auto minmax(0,1fr) auto; height: min(100dvh,calc(65cqw + 315px)); }
   .mic-stage .mic-actions .mic-claim { min-width: min(78%, 265px); }
   .mic-stage .mic-actions { padding-bottom: 18px; }
   .reward-stage .reward-actions { flex-direction: column; }

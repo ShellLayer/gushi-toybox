@@ -1,3 +1,4 @@
+import { classroomMuted } from '../classroom';
 import { GRADE_LABELS } from '../types';
 import React, { useEffect, useRef, useState } from 'react';
 import { Clock, Eye, Mic, Play, RotateCcw, Smartphone, Square, Trash2, Volume2, X } from 'lucide-react';
@@ -356,6 +357,7 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
                           <div style={{ display: 'flex', gap: 6 }}>
                             <button
                               type="button"
+                              disabled={classroomMuted}
                               onClick={() => void handleToggleRecord(item.key)}
                               style={{
                                 display: 'inline-flex',
@@ -377,6 +379,7 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
 
                             <button
                               type="button"
+                              disabled={classroomMuted}
                               onClick={() => {
                                 soundEngine.unlockAudio();
                                 void voiceManager.speak(item.key);

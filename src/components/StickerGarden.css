@@ -224,9 +224,65 @@
 }
 .garden-page .garden-line .garden-token span { text-wrap: balance; }
 .garden-puzzle:has(.garden-stuck) .garden-hear { top: 19%; left: 50%; width: clamp(46px,10%,72px); }
+.tutu-classroom .garden-puzzle .garden-visual-cue {
+  top: 50%; left: 50%; width: clamp(68px,26%,152px);
+  background: var(--paper); border: 2px solid #397159;
+}
+.garden-visual-cue > svg { width: 100%; height: 100%; }
+.tutu-classroom .garden-slot { min-width: 44px; }
 @media (orientation: landscape) and (max-height: 545px) {
   .garden-page .garden-line .garden-token { min-height: 39px; }
   .garden-page .garden-line .garden-token > svg:first-child { width: 32px; }
   .garden-page .garden-lines { gap: 2px; }
   .garden-line .garden-edit { min-height: 39px; }
+}
+
+/* The simulator's own toolbar has already used about 54px of the window.
+   Share the garden header with the page arrows instead of pushing play off screen. */
+@media (orientation: landscape) and (max-height: 365px),
+       (orientation: portrait) and (max-height: 720px) {
+  .tutu-classroom .garden-nav { height: 49px; padding: 2px 8px; }
+  .tutu-classroom .garden-nav h1 { display: none; }
+  .tutu-classroom .garden-pages {
+    position: absolute; inset: 0 56px auto; width: auto; height: 48px;
+    gap: 3px; z-index: 2;
+  }
+  .tutu-classroom .garden-pages button { width: 44px; min-height: 44px; }
+  .tutu-classroom .garden-pages h2 { font-size: clamp(16px,4.8cqw,21px); line-height: 1.2; }
+  .tutu-classroom .garden-pages small { display: none; }
+  .tutu-classroom .reading-notice + .sticker-garden .garden-pages { visibility: hidden; }
+}
+@media (orientation: landscape) and (max-height: 365px) {
+  .tutu-classroom .stage-frame:has(.sticker-garden) { max-width: 218dvh; }
+  .tutu-classroom .garden-page { padding: 0 6px; }
+  .tutu-classroom .garden-page .garden-lines { margin-block: 0 3px; }
+  .tutu-classroom .garden-page .garden-line .garden-token { min-height: clamp(38px,15dvh,46px); }
+  .tutu-classroom .garden-page .garden-token span { line-height: 1.15; }
+  .tutu-classroom .garden-page .garden-actions button { min-height: 44px; }
+  .tutu-classroom .garden-round-info { margin-block: 7px; }
+}
+@media (orientation: landscape) and (min-height: 546px) {
+  .tutu-classroom .stage-frame:has(.sticker-garden) { height: min(100%,max(550px,62.5vw)); }
+}
+@media (orientation: portrait) {
+  .tutu-classroom .sticker-garden { max-height: 100dvh; }
+  .tutu-classroom .garden-spread { flex: 0 1 auto; }
+  /* Keep the sticker controls at touch size. Only the painting shrinks when the rows need more room. */
+  .tutu-classroom .garden-picture {
+    width: 100%; align-items: center; flex: 0 1 62.5cqw; container-type: size;
+  }
+  .tutu-classroom .garden-canvas { width: min(100%,160cqh); }
+  .tutu-classroom .garden-picture:has(.garden-choices) {
+    --choice-size: clamp(74px,21cqw,118px);
+    flex-basis: calc(62.5cqw + var(--choice-size) + 26px); gap: 8px; padding-bottom: 8px;
+  }
+  .tutu-classroom .garden-choices button > svg:first-child { width: var(--choice-size); }
+  .tutu-classroom .garden-puzzle { width: min(100%,calc((100cqh - var(--choice-size) - 18px) * 1.6)); }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .tutu-classroom .garden-page { padding: 4px 10px; }
+  .tutu-classroom .garden-page .garden-lines { gap: 3px; margin-block: 3px; }
+  .tutu-classroom .garden-page .garden-line .garden-token { min-height: 44px; }
+  .tutu-classroom .garden-page .garden-actions button { min-height: 48px; padding-block: 3px; }
+  .tutu-classroom .garden-foot, .tutu-classroom .garden-foot button { min-height: 36px; margin: 0; }
 }

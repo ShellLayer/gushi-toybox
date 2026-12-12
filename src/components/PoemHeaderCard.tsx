@@ -1,4 +1,5 @@
-import { Home, Volume2 } from 'lucide-react';
+import { Home, Volume2, VolumeX } from 'lucide-react';
+import { classroomMuted, inClassroom } from '../classroom';
 import { useSyncExternalStore } from 'react';
 import { voiceManager } from '../audio/voiceManager';
 import type { PoemConfig } from '../types';
@@ -29,14 +30,15 @@ export function PoemHeaderCard({ poem, step, usingBackup, onBackHome, onReplayAu
     ? poem.lines.slice(0, step).reduce((total, line) => total + line.verses.length, 0) : -1;
   return (
     <header className="poem-header">
-      <button className="poem-tool" type="button" aria-label="返回选诗" onClick={onBackHome}><Home /></button>
+      <button className="poem-tool" type="button" aria-label={inClassroom ? '回教室' : '返回选诗'} onClick={onBackHome}><Home /></button>
       <div className="poem-scroll">
         <div className="poem-byline"><strong>{poem.title}</strong>
           <small>{poem.dynastyAuthor}{usingBackup && <span role="status"> · 备用朗读</span>}</small>
         </div>
         <PoemVerses poem={poem} waitingVerse={waitingVerse} />
       </div>
-      <button className="poem-tool poem-replay" type="button" aria-label="再听一遍" onClick={onReplayAudio}><Volume2 /></button>
+      <button className="poem-tool poem-replay" type="button" aria-label={classroomMuted ? '开启声音再听一遍' : '再听一遍'}
+        onClick={onReplayAudio}>{classroomMuted ? <VolumeX /> : <Volume2 />}</button>
     </header>
   );
 }

@@ -62,6 +62,9 @@ class SoundEngine {
 
   public setBgmActive(enabled: boolean): void {
     this.bgmEnabled = enabled;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setValueAtTime(classroomMuted ? 0 : 0.72, this.ctx.currentTime);
+    }
     const ctx = this.ensureContext();
     if (ctx && this.bgmGain) {
       const target = enabled ? (this.bgmDucked ? 0.012 : 0.042) : 0;

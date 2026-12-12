@@ -26,7 +26,7 @@ export async function startMicSession(
   signal: AbortSignal,
 ): Promise<MicSession> {
   if (
-    signal.aborted || typeof navigator === 'undefined' ||
+    classroomMuted || signal.aborted || typeof navigator === 'undefined' ||
     !navigator.mediaDevices ||
     !navigator.mediaDevices.getUserMedia
   ) {

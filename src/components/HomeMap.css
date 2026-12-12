@@ -167,3 +167,32 @@
   .library-title-block h1 { font-size: 11cqw; }
   .library-home .home-adventure, .library-home .library-read { padding: 7px; gap: 3px; }
 }
+
+/* In a short classroom frame the simulator already provides the title and garden tabs. */
+@media (orientation: landscape) and (max-height: 600px), (orientation: landscape) and (max-width: 920px) {
+  .tutu-classroom .stage-frame:has(.library-home) {
+    width: 100%; height: 100%; border-radius: 0; aspect-ratio: auto;
+  }
+  .tutu-classroom .library-home { overflow-y: auto; touch-action: pan-y; }
+  .tutu-classroom .library-home * { touch-action: pan-y; }
+  .tutu-classroom .library-cover {
+    flex: none; display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 2cqw; min-height: 52px; gap: 4px;
+  }
+  .tutu-classroom .library-series, .tutu-classroom .library-title-block h1,
+  .tutu-classroom .library-title-block p, .tutu-classroom .home-adventure,
+  .tutu-classroom .library-shelf-heading h2, .tutu-classroom .library-garden { display: none; }
+  .tutu-classroom .library-title-block { margin: 0; order: -1; max-width: none; }
+  .tutu-classroom .library-title-block .library-read,
+  .tutu-classroom .library-tools button { padding: 6px 9px; min-height: 42px; }
+  .tutu-classroom .library-top { padding: 0; }
+  .tutu-classroom .library-shelf { padding: 5px 2cqw 8px; }
+  .tutu-classroom .library-shelf-heading { margin-bottom: 6px; }
+  .tutu-classroom .library-grades { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; padding: 2px; }
+  .tutu-classroom .library-grades button { font-size: 15px; min-height: 38px; padding: 0 4px; }
+  .tutu-classroom .book-title { font-size: clamp(15px, 2.4cqw, 22px); padding: 5px 5px 1px; }
+  .tutu-classroom .book-title svg { display: none; }
+  .tutu-classroom .book-meta { font-size: 12px; padding-inline: 5px; flex-wrap: wrap; }
+  .tutu-classroom .book-picture { height: clamp(64px, calc(100cqh - 188px), 26cqh); }
+  .tutu-classroom .book-listen { width: 39px; top: 2px; right: 2px; }
+}

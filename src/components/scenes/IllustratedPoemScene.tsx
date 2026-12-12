@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { voiceManager } from '../../audio/voiceManager';
+import { classroomMuted } from '../../classroom';
 import { POEMS } from '../../data/poems';
 import { VERSE_QUESTIONS } from '../../data/verseQuestions';
 import { VerseQuiz } from './VerseQuiz';
@@ -164,7 +165,7 @@ function PictureSpread({
     void (async () => {
       if (!line) {
         if (!replay) soundEngine.playCelebration();
-        await voiceManager.speak(poem.fullVoiceKey);
+        await voiceManager.reviewPoem(poem.id);
         if (active) callbacks.current.onPoemFinish();
         return;
       }
@@ -184,7 +185,7 @@ function PictureSpread({
       active = false;
       voiceManager.stopSpeech();
     };
-  }, [currentStep, line, poem, replaySignal, revealed, question, searching, searchStart, retry]);
+  }, [currentStep, line, poem, replaySignal, revealed, question, searching, searchStart, retry, classroomMuted]);
 
   function reveal() {
     if (!line || lastActivation.current === currentStep) return;
@@ -262,7 +263,7 @@ function PictureSpread({
         spokenQuizzes={spokenQuizzes} replaySignal={replaySignal} onContinue={() => setQuestionDone(true)} />}
       {!question && <div className="illustrated-poem__caption" role="status">
         {line && !revealed && !searching && <GestureIcon size={18} aria-hidden="true" />}
-        {line ? (revealed ? line.text : retry && searching ? '再试试另一处' : action.label) : '听一遍全诗'}
+        {line ? (revealed ? line.text : retry && searching ? '再试试另一处' : action.label) : classroomMuted ? '看一遍全诗' : '听一遍全诗'}
         {line && !revealed && <button type="button" aria-pressed={searching} className="poem-search-mode"
           onClick={() => {
             soundEngine.unlockAudio();

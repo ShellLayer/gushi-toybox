@@ -3,7 +3,7 @@ import { Check, Gift, Hand, Home, Mic, Sparkles, Square, Volume2 } from 'lucide-
 import { playRecordedAudio, startMicSession, type MicSession } from '../audio/micController';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
-import { classroomMuted } from '../classroom';
+import { classroomMuted, inClassroom } from '../classroom';
 import { POEMS } from '../data/poems';
 import type { PoemId } from '../types';
 import { artworkUrl } from '../utils/assetUrls';
@@ -36,6 +36,7 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
   const finishedRef = useRef(false);
   const lastSample = useRef(0);
   const quietSince = useRef(0);
+  const pressedFlower = useRef<EventTarget | null>(null);
   const voiceGoalMs = poem.lines.reduce((total, line) => total + line.verses.length, 0) * 1500;
 
   function stopPlayback() {
@@ -105,7 +106,13 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
 
   useEffect(() => {
     let active = true;
-    void voiceManager.speak('mic_invite').then(() => { if (active) void listen(); });
+    if (classroomMuted) {
+      setEnergy(0);
+      setListening(false);
+      setPlaying(null);
+    } else if (!finishedRef.current) {
+      void voiceManager.speak('mic_invite').then(() => { if (active) void listen(); });
+    }
     const onVisibility = () => {
       if (document.hidden) {
         stopPlayback();
@@ -121,9 +128,10 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
       micRequest.current = null;
       mic.current = null;
       playback.current?.controller.abort();
+      playback.current = null;
       voiceManager.stopSpeech();
     };
-  }, []);
+  }, [classroomMuted]);
 
   async function togglePlayback(kind: Playback) {
     soundEngine.unlockAudio();
@@ -150,7 +158,10 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
     }
   }
 
-  function tapLotus() {
+  function tapLotus(event: React.MouseEvent<HTMLButtonElement>) {
+    // A pointer released by the previous scene can click the newly mounted flower.
+    if (event.detail !== 0 && pressedFlower.current !== event.currentTarget) return;
+    pressedFlower.current = null;
     if (finishedRef.current) return;
     soundEngine.unlockAudio();
     const next = Math.min(100, bloomRef.current + 26);
@@ -169,7 +180,7 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
   return (
     <div className="mic-stage" style={{ backgroundImage: `linear-gradient(#fff6e52b,#fff9e65c), url("${artworkUrl(poemId)}")` }}>
       <header className="mic-toolbar">
-        <button className="poem-tool" type="button" aria-label="返回选诗" onClick={onBackHome}><Home /></button>
+        <button className="poem-tool" type="button" aria-label={inClassroom ? '回教室' : '返回选诗'} onClick={onBackHome}><Home /></button>
         <div className="mic-heading">
           <h2>{poem.title}<span className="mic-heading__activity"> · 跟读魔法花</span></h2>
           <PoemVerses poem={poem} />
@@ -181,7 +192,9 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
       </header>
 
       <div className="mic-pond">
-        <button className="mic-flower" type="button" onClick={tapLotus} aria-label={full ? '荷花已盛开' : '拍拍荷花'}
+        <button className="mic-flower" type="button" onClick={tapLotus}
+          onPointerDown={event => { pressedFlower.current = event.currentTarget; }}
+          onPointerCancel={() => { pressedFlower.current = null; }} aria-label={full ? '荷花已盛开' : '拍拍荷花'}
           disabled={finished}>
           <svg viewBox="0 0 360 320" aria-hidden="true">
             <circle cx="180" cy="160" r={111 + energy * 20} fill="#fff4c9" fillOpacity={0.36 + energy * 0.35} />
@@ -198,12 +211,14 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
 
       <div className="mic-actions">
         {!finished ? (
-          <button type="button" onClick={tapLotus} className="toy-btn mic-bloom">
+          <button type="button" onClick={tapLotus} className="toy-btn mic-bloom"
+            onPointerDown={event => { pressedFlower.current = event.currentTarget; }}
+            onPointerCancel={() => { pressedFlower.current = null; }}>
             {full ? <Check /> : listening && !example ? <Mic /> : <Hand />}<span>{caption}</span>
           </button>
         ) : (
           <>
-            {recordedBlob && (
+            {recordedBlob && !classroomMuted && (
               <>
                 <button type="button" aria-pressed={playing === 'own'} className="toy-btn mic-own"
                   onClick={() => void togglePlayback('own')}>

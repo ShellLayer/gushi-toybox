@@ -1,4 +1,5 @@
 import { POEMS } from './data/poems';
+import { inClassroom } from './classroom';
 import { GRADES, type AppScreen, type PoemId } from './types';
 
 type Parameters = Partial<Record<'view' | 'poem' | 'grade' | 'term' | 'entry', string | null>>;
@@ -25,6 +26,8 @@ function level(url: URL) {
 
 // Only traverse entries created inside the game. Direct links also have a working in-game back button.
 export function navigate(params: Parameters, mode: 'push' | 'replace' | 'up' = 'push') {
+  // Visiting a poem should not leave hidden entries in the street map's browser history.
+  if (inClassroom) mode = 'replace';
   const url = new URL(location.href);
   for (const [key, value] of Object.entries(params)) {
     if (value == null) url.searchParams.delete(key);
