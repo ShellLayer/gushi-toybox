@@ -1,4 +1,4 @@
-import type { StickerId } from '../types';
+import type { PoemId, StickerId } from '../types';
 import { STICKER_LIST } from './stickers';
 import { grade3Voices } from './grade3';
 import { grade4Voices } from './grade4';
@@ -15,16 +15,39 @@ const gardenClues = Object.fromEntries(STICKER_LIST.map(sticker =>
   [`garden_find_${sticker.id}`, directions[sticker.id] ?? `在这两张画里，找一找${sticker.name.replace('画印', '')}。`],
 )) as Record<`garden_find_${StickerId}`, string>;
 
-export const VOICE_MANIFEST = {
+// Short invitations to try the image from the poem away from the screen.
+export const actionVoices = {
+  act_yonge: '小手变红掌，跟我一起，轻轻划两下水。',
+  act_jiangnan: '一只手当荷叶，一只手当小鱼。小鱼藏在哪儿了？',
+  act_chunxiao: '闭上眼睛，听一听。你听到了什么声音？',
+  act_jingyesi: '抬头望一望，再低下头。你想起谁了？',
+  act_xiaochi: '竖起一根手指当荷尖。小蜻蜓，轻轻落上来。',
+  act_dengquelou: '小手搭在眉毛上。往远处看，你看到了什么？',
+  act_yongliu: '手指变成柳丝。春风吹来，柳丝怎么摇？',
+  act_shanxing: '伸出小手，张开五指。像不像一片小枫叶？',
+  act_wangtianmenshan: '两只手当青山，中间留一条缝。小船从哪里开过来？',
+  act_jueju: '小燕子，拍拍翅膀。小鸳鸯，闭上眼睛睡一会儿。',
+  act_huichong: '小鸭子下水啦。两只手，学小鸭子游一游。',
+  act_mujiangyin: '弯一弯手指，变出一弯小月亮。',
+  act_tixilinbi: '把小拳头当成山。从上面看，从旁边看，形状一样吗？',
+  act_sishitianyuan: '手指当翅膀。小蝴蝶，轻轻飞过篱笆。',
+  act_suxinshi: '两只手变成小蝴蝶。找找身边，哪里有黄色？',
+} as const satisfies Record<`act_${PoemId}`, string>;
+
+const scripts = {
+  ...actionVoices,
   ...grade3Voices,
   ...grade4Voices,
   ...questionVoices,
   ...gardenClues,
-  quiz_how: '点图形，可以再听一遍。选好了，就点对勾。',
+  quiz_how: '点图形，可以再听一遍。选好了，点对勾。想先听整首诗，点红色的播放键。',
+  relay_word: '我先读，你接最后一个字。说完，点亮起来的画。',
+  relay_line: '我读上一句，你来接下一句。想听答案，就点亮起来的画。',
+  relay_next: '点绿箭头，再接一句。',
   quiz_confirm: '想选这个，就点对勾。',
   quiz_retry: '再听一句诗。听完了，可以换一个答案。',
   // 全局引导
-  welcome: '想听诗，点画上的小喇叭。想玩游戏，点一幅喜欢的画。收集到贴纸，就去百宝园玩吧！',
+  welcome: '点画上的小喇叭听诗，点画里的风景玩游戏。想和我一人读一句，点绿色的对话泡泡。',
   echo_turn: '轮到你啦。读完这一句，点箭头听下一句。',
   echo_finish: '最后一句，自己读一读。读完了，点三角形，把整首诗连起来听一遍吧。',
   seek_start: '听一听，找一找。两个印记，哪一个说的是这句诗里的景物？',
@@ -96,7 +119,7 @@ export const VOICE_MANIFEST = {
   chunxiao_3: '夜来风雨声，',
   chunxiao_4: '花落知多少。',
   chunxiao_full: '春晓，唐，孟浩然。春眠不觉晓，处处闻啼鸟。夜来风雨声，花落知多少。',
-  chunxiao_hint_1: '用小手擦一擦雾蒙蒙的窗户，看看窗外的春光吧！',
+  chunxiao_hint_1: '点一点窗户，或者用手擦一擦。看看窗外有什么？',
   chunxiao_hint_2: '找找三只黄鹂，每只点一下，听听它们的歌声。',
   chunxiao_hint_3: '点两下雨云，听听沙沙的春雨声。',
   chunxiao_hint_4: '轻点三下桃花枝，看看落下来多少花瓣。',
@@ -150,4 +173,26 @@ export const VOICE_MANIFEST = {
   yongliu_hint_4: '让二月的春风吹过，裁出更多柳叶。',
 } as const;
 
+// In 江南, “鱼戏莲叶间” introduces the east/west exchange. Both opening lines share one recording.
+export function replyIndices(id: PoemId): readonly (1 | 3 | 4 | 6)[] {
+  return id === 'jiangnan' ? [1, 4, 6] : [1, 3];
+}
+
+const riverReplies = {
+  1: scripts.jiangnan_1.split('，')[1],
+  4: scripts.jiangnan_3,
+  6: scripts.jiangnan_5,
+} as const;
+
+type PromptKey = `relay_${PoemId}_${1 | 3 | 4 | 6}`;
+const replyClips = Object.fromEntries(STICKER_LIST
+  .filter(item => replyIndices(item.poemId).some(index => index === item.verseIndex))
+  .map(({ poemId, verseIndex }) => {
+    const text = poemId === 'jiangnan'
+      ? riverReplies[verseIndex as keyof typeof riverReplies]
+      : scripts[`${poemId}_${verseIndex === 1 ? 2 : 4}`];
+    return [`relay_${poemId}_${verseIndex}`, text.replace(/.[，。！？]$/u, '……')];
+  })) as Record<PromptKey, string>;
+
+export const VOICE_MANIFEST = { ...scripts, ...replyClips };
 export type VoiceKey = keyof typeof VOICE_MANIFEST;

@@ -1,0 +1,141 @@
+.stage-frame:has(.picture-relay) { container-type: inline-size; }
+.picture-relay {
+  --ink: #244e41;
+  --line: #d7c5a5;
+  --paper: #fffbef;
+  --brush: "STKaiti", "KaiTi", "Songti SC", "SimSun", serif;
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  background: #fbf5e7;
+}
+.picture-relay button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  color: inherit; font: inherit; font-weight: 650; cursor: pointer; touch-action: manipulation;
+  border: 1px solid var(--line); background: var(--paper); border-radius: 12px;
+  min-height: 46px; min-width: 46px;
+}
+.picture-relay button:disabled { cursor: default; }
+.picture-relay button:focus-visible { outline: 3px solid #964429; outline-offset: 2px; }
+.picture-relay button:active:not(:disabled) { filter: brightness(.94); }
+.relay-top, .relay-top nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.relay-top { padding: 10px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.relay-top nav { text-align: center; width: min(64%, 540px); }
+.relay-top h1 { margin: 0; font: 700 clamp(19px,2.6cqw,32px)/1.25 var(--brush); text-wrap: balance; }
+.relay-top small { font-size: clamp(13px,1.25cqw,17px); color: #715a39; }
+.picture-relay .relay-icon { border-radius: 50%; padding: 0; width: clamp(46px,4.8cqw,62px); aspect-ratio: 1; flex: none; }
+.relay-icon svg { width: 53%; height: 53%; }
+.relay-top > button:last-child { background: #f1dfb8; color: #803b26; }
+.relay-top > button:last-child svg, .relay-primary .lucide-play { fill: currentColor; }
+.relay-body { display: grid; grid-template-columns: 1.38fr 1fr; min-height: 0; flex: 1; }
+.relay-picture { position: relative; background: center center / cover; display: grid; justify-items: center; align-items: end; padding: 6% 10px; }
+.relay-lead { display: grid; gap: 5px; }
+.relay-lead > div {
+  display: flex; align-items: center; gap: .5em; padding: 5px 15px 5px 7px;
+  color: #274b3b; font: 700 clamp(21px,2.65cqw,34px)/1.25 var(--brush);
+  background: #fffaf0ef; box-shadow: 0 3px 14px #4b37142b; border: 1px solid #e2cd9d; border-radius: 38px;
+}
+.relay-lead > div[data-cued="true"] { color: #92371e; background: #fff2d7; }
+.relay-lead svg { width: clamp(44px,6cqw,74px); height: auto; }
+.relay-picture-verse { min-height: 0; }
+.relay-picture-verse svg { width: clamp(66px,13cqw,155px); height: auto; filter: drop-shadow(0 3px 9px #493b3133); }
+.picture-relay .relay-action {
+  gap: 12px; max-width: min(92%, 480px); min-width: 0; padding: .8em 1em;
+  font: 650 clamp(17px,2cqw,23px)/1.5 var(--brush); color: #254b3c; text-align: left;
+  background: #fffaf0f5; box-shadow: 0 4px 12px #493b3133; text-wrap: pretty;
+}
+.relay-action svg { width: 25px; flex-shrink: 0; }
+.relay-page { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 0; padding: 12px 3cqw; }
+.relay-level, .relay-controls { display: flex; align-items: center; justify-content: center; }
+.relay-level { gap: 2px; background: #eee6d4; padding: 3px; border-radius: 14px; }
+.relay-level button { min-height: 43px; padding: 3px clamp(13px,1.7cqw,24px); background: none; border: 0; font-size: clamp(15px,1.55cqw,19px); }
+.relay-level button[aria-pressed="true"] { background: var(--ink); color: #fff8e9; }
+.picture-relay .relay-answer {
+  position: relative; margin-block: clamp(9px,2.2cqw,30px) 10px; border-radius: 50%;
+  background: none; border: 0; padding: 0; box-shadow: 0 3px 12px #7753231f;
+}
+.relay-answer > svg { display: block; width: clamp(118px,17.6cqw,232px); height: auto; }
+.relay-answer i {
+  position: absolute; right: 1%; bottom: 3%; width: 26%; aspect-ratio: 1;
+  min-width: 32px; border-radius: 50%; background: #a34932; color: #fffbeb;
+  display: grid; place-items: center; border: 2px solid #fff8dc;
+}
+.relay-answer i svg { width: 58%; height: 58%; }
+.relay-reply { font: 700 clamp(23px,2.9cqw,36px)/1.42 var(--brush); color: #8e3923; }
+.relay-message { color: #6a5b45; margin: 4px 0 16px; font-size: clamp(15px,1.45cqw,20px); }
+.relay-controls { gap: 10px; width: 100%; }
+.relay-controls button, .relay-paused button { min-height: 52px; padding: 6px 12px; font-size: clamp(16px,1.65cqw,22px); white-space: nowrap; }
+.relay-controls button { flex: 1; max-width: 210px; }
+.relay-controls svg { width: 22px; }
+.picture-relay .relay-primary { color: #fffaf0; background: #29604c; border-color: #28513c; box-shadow: 0 3px 0 #153728; }
+.relay-controls button:disabled { opacity: .55; box-shadow: none; }
+.relay-dots { display: flex; gap: 8px; margin-top: 16px; }
+.relay-dots i { border: 1px solid #a68b58; width: 12px; height: 12px; border-radius: 50%; }
+.relay-dots [data-on="true"] { background: #a04730; border-color: #a04730; }
+.relay-summary.poem-verses { display: grid; justify-items: center; margin: 0 0 18px; }
+.relay-page .relay-summary span, .relay-page .relay-summary [data-active="false"] {
+  display: block; color: var(--ink); font: 600 clamp(19px,2.6cqw,33px)/1.44 var(--brush);
+}
+.relay-page .relay-summary [data-active="true"] { color: #973922; background: #f4debc; }
+.relay-paused { position: absolute; inset: 0; display: grid; place-items: center; background: #47351e66; }
+.stage-frame:has(.picture-relay) > .reading-notice { bottom: auto; top: 10px; max-width: 65%; font-size: 12px; text-align: center; }
+.reading-notice + .picture-relay .relay-top nav { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .picture-relay[data-phase="turn"] .relay-answer { animation: relay-invite 1.8s ease-in-out infinite; }
+  @keyframes relay-invite { 50% { box-shadow: 0 0 0 8px #d8ad4e66, 0 4px 13px #9b764a22; } }
+}
+@media (orientation: portrait) {
+  .stage-frame:has(.picture-relay) { width: min(100%,780px); height: min(100%,calc(102vw + 410px)); aspect-ratio: auto; }
+  .relay-body { grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr) auto; }
+  .relay-top { padding: 7px 10px; gap: 5px; }
+  .relay-top nav { flex: 1; gap: 4px; }
+  .relay-top h1 { font-size: clamp(17px,4.8vw,26px); }
+  .relay-page { padding: 12px 14px; }
+  .relay-picture { padding: 10px; }
+  .relay-picture[data-poem="yonge"] { background-position-x: 35%; }
+  .relay-lead > div { font-size: clamp(18px,5.4vw,28px); padding: 3px 10px 3px 4px; }
+  .relay-lead svg { width: 42px; }
+  .relay-answer > svg { width: clamp(120px,min(40cqw,20dvh),200px); }
+  .relay-reply { font-size: clamp(23px,6.4cqw,32px); }
+  .relay-controls { max-width: 430px; }
+  .relay-summary.poem-verses { gap: 0; }
+  .relay-page .relay-summary span, .relay-page .relay-summary [data-active="false"] { font-size: clamp(18px,5.4cqw,29px); }
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  .relay-top { padding: 4px 6px; }
+  .relay-top nav small { display: none; }
+  .relay-page { padding: 8px 10px; }
+  .relay-level button { min-height: 40px; }
+  .relay-answer > svg { width: clamp(92px,19dvh,121px); }
+  .relay-dots { margin-top: 10px; }
+  .relay-message { margin: 2px 0 9px; font-size: 14px; }
+  .relay-controls button { min-height: 46px; }
+  .relay-top h1 { font-size: 16px; }
+}
+@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (max-width: 925px) {
+  .stage-frame:has(.picture-relay) { width: min(100%,210dvh); height: min(100%,74vw); }
+  .relay-top { padding: 4px 10px; }
+  .relay-body { grid-template-columns: 1.1fr 1fr; }
+  .relay-page { padding: 5px 10px; }
+  .relay-answer > svg { width: clamp(72px,calc(53dvh - 104px),146px); }
+  .picture-relay .relay-answer { margin: 6px 0 3px; }
+  .relay-message { margin: 0 0 7px; font-size: 14px; }
+  .relay-level button { min-height: 40px; padding: 3px 12px; }
+  .relay-dots { display: none; }
+  .relay-controls button { min-height: 44px; padding: 4px 5px; font-size: 15px; }
+  .relay-reply { font-size: 21px; }
+  .relay-page .relay-summary span, .relay-page .relay-summary [data-active="false"] { font-size: clamp(16px,3.8dvh,23px); line-height: 1.27; }
+  .relay-summary.poem-verses { gap: 1px; margin-bottom: 8px; }
+}
+@media (orientation: landscape) and (max-height: 324px) {
+  .relay-message, .relay-top small { display: none; }
+  .relay-level button { min-height: 36px; }
+  .relay-page .relay-summary span, .relay-page .relay-summary [data-active="false"] { font-size: 15px; padding-block: 0; }
+  .relay-top { padding-block: 2px; }
+  .picture-relay .relay-answer { margin: 4px 0 0; }
+  .relay-lead > div { padding: 4px 7px; font-size: 17px; }
+  .relay-lead svg { width: 38px; }
+  .picture-relay .relay-action { font-size: 16px; }
+}

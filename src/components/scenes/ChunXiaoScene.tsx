@@ -177,8 +177,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
     e.currentTarget.setPointerCapture(e.pointerId);
     wipingRef.current = true;
     soundEngine.playSoftTap();
-    if (inClassroom) wipeBand(e.currentTarget);
-    else wipeAtClientPos(e.clientX, e.clientY);
+    wipeBand(e.currentTarget);
   };
 
   const handleMistPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -259,7 +258,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
   let hintPos: { x: number; y: number; mode: 'tap' | 'swipeX' | 'swipeUp' } = {
     x: 500,
     y: 330,
-    mode: inClassroom ? 'tap' : 'swipeX',
+    mode: 'tap',
   };
   if (currentStep === 1) {
     const first = birdsAwake.findIndex((v) => !v);
@@ -499,7 +498,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
       </svg>
 
       <ParticleCanvas ref={particlesRef} />
-      {currentStep === 0 && <PictureHint label={inClassroom ? '点窗户，擦掉雾' : '擦一擦窗上的雾'} count={wipeProgress} goal={3} gesture={inClassroom ? 'tap' : 'across'} />}
+      {currentStep === 0 && <PictureHint label="点一点，擦开窗雾" count={wipeProgress} goal={3} gesture="tap" />}
       {currentStep === 1 && <PictureHint label="叫醒三只黄鹂" count={birdsAwake.filter(Boolean).length} goal={3} />}
       {currentStep === 2 && <PictureHint label="点两下雨云" count={rainTaps} goal={2} />}
       {currentStep === 3 && <PictureHint label="轻点三下桃花枝" count={petalShakes} goal={3} />}

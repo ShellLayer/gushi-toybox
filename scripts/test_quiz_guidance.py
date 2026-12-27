@@ -52,6 +52,7 @@ async def guided_poem(browser, base, poem):
         quiz = await reach_quiz(page)
         choices = quiz.locator(".verse-question__choices button")
         confirm = button(quiz, "选这个")
+        await expect(button(quiz, "先听全诗")).to_be_visible()
         await heard(page, "quiz_how")
         clips = await page.evaluate("playLog.filter(c => c.file.startsWith('quiz_') && c.heard)")
         assert [c["file"] for c in clips] == [
@@ -78,6 +79,15 @@ async def guided_poem(browser, base, poem):
             await expect(quiz.get_by_role("status")).to_contain_text("喜爱晚秋枫林")
             await button(quiz, "听全诗，去跟读").tap()
             await expect(page.locator(".mic-stage")).to_be_visible(timeout=50_000)
+        elif poem == "huichong":
+            await choices.first.tap()
+            await heard(page, "quiz_huichong_circle")
+            await button(quiz, "先听全诗").tap()
+            await expect(quiz).to_have_count(0)
+            n = await page.evaluate("playLog.length")
+            await expect(page.locator(".poem-reading-focus")).to_be_visible(timeout=40_000)
+            await expect(page.locator(".mic-stage")).to_be_visible(timeout=45_000)
+            assert not await page.evaluate("i => playLog.slice(i).some(c => c.file.startsWith('quiz_'))", n)
         elif poem == "tixilinbi":
             i = await page.evaluate("playLog.length")
             await button(quiz, "重听题目和选项").tap()
@@ -111,6 +121,7 @@ async def quiet_modes(browser, base):
         assert await page.evaluate("JSON.parse(localStorage.gushi_toybox_v1).completedPoems") == ["yonge"]
         await page.goto(base + "?poem=shanxing")
         quiz = await reach_quiz(page)
+        await expect(button(quiz, "先听全诗")).to_be_visible()
         await button(quiz, "舍不得错过傍晚的枫林").tap()
         await expect(button(quiz, "听全诗，去跟读")).to_be_visible()
         assert not await page.evaluate("playLog.some(c => c.file.startsWith('quiz_'))")
@@ -122,6 +133,7 @@ async def quiet_modes(browser, base):
         await page.set_content(f'<iframe title="课堂" style="width:100%;height:700px" src="{base}?poem=shanxing&tutu=classroom&sound=off"></iframe>')
         frame = page.frame_locator('iframe')
         quiet = await reach_quiz(frame)
+        await expect(button(quiet, "先看全诗")).to_be_visible()
         await button(quiet, "舍不得错过傍晚的枫林").tap()
         await expect(button(quiet, "看全诗，去跟读")).to_be_visible()
         assert not await page.frames[-1].evaluate("playLog.length")

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
-import { Check, ChevronLeft, ChevronRight, Ear, Eye, Home, Minus, Move, Play, Plus, Puzzle, RotateCcw, Square, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Ear, Eye, Home, Minus, Move, Play, Plus, Puzzle, RotateCcw, Square, Volume2, VolumeX, X } from 'lucide-react';
 import { POEM_LIST, POEMS, STICKERS } from '../data/poems';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
@@ -248,6 +248,7 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
   const [solved, setSolved] = useState(false);
   const [selected, setSelected] = useState<StickerId | null>(null);
   const [celebrating, setCelebrating] = useState(false);
+  const [paused, setPaused] = useState(false);
   const active = muted && selected ? STICKERS[selected].verseIndex
     : reading?.poemId === poem.id ? reading.index : -1;
   const playingAll = activity === 'full';
@@ -268,26 +269,38 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
     timer.current = window.setTimeout(callback, ms);
   }
 
-  function changeMode(next: Activity) {
+  function stopPlayback() {
     ++turn.current;
     window.clearTimeout(timer.current);
     voiceManager.stopSpeech();
-    locked.current = false;
     pending.current = null;
     clueHeard.current = false;
+    setCelebrating(false);
+    setSelected(null);
+  }
+
+  function changeMode(next: Activity) {
+    stopPlayback();
+    locked.current = false;
+    setPaused(false);
     setActivity(next);
     setRetry(false);
     setSolved(false);
-    setCelebrating(false);
-    setSelected(null);
     setRound(0);
     setHeard([]);
   }
 
   useEffect(() => {
-    if (turned && !demo) void voiceManager.speakGuidance(`garden_title_${poem.id}`);
+    const hide = () => {
+      if (!document.hidden) return;
+      // Keep the current pair and every earned check. A stopped take must never advance the game.
+      stopPlayback();
+      setPaused(true);
+      setActivity(current => current === 'full' ? 'idle' : current);
+    };
+    if (document.hidden) hide();
+    else if (turned && !demo) void voiceManager.speakGuidance(`garden_title_${poem.id}`);
     else void voiceManager.speakGuidance(demo ? 'garden_demo' : 'garden_welcome');
-    const hide = () => { if (document.hidden) changeMode('idle'); };
     document.addEventListener('visibilitychange', hide);
     return () => {
       turn.current++;
@@ -301,7 +314,7 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
   useEffect(() => {
     if (previousMuted.current === muted) return;
     previousMuted.current = muted;
-    if (locked.current || celebrating) return;
+    if (locked.current || celebrating || paused) return;
     if (playingAll) { void playFull(); return; }
     ++turn.current;
     window.clearTimeout(timer.current);
@@ -331,6 +344,7 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
 
   async function preview(id: StickerId) {
     if (playingAll || celebrating || game || (selected === id && active >= 0)) return;
+    setPaused(false);
     const ticket = ++turn.current;
     setSelected(id);
     if (classroomMuted) {
@@ -370,6 +384,7 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
 
   async function choose(id: StickerId) {
     if (!game || locked.current) return;
+    setPaused(false);
     soundEngine.unlockAudio();
     if (id !== ids[round]) {
       setRetry(true);
@@ -401,7 +416,14 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
   }
 
   function replay() {
+    // If the app was hidden while an answer was being read, finish that same verse on a new tap.
+    if (paused && game && solved) {
+      locked.current = false;
+      void choose(ids[round]);
+      return;
+    }
     if (locked.current || celebrating || playingAll) return;
+    setPaused(false);
     if (classroomMuted) {
       if (game) setRetry(true);
       return;
@@ -459,7 +481,7 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
               {(i < round || (solved && i === round)) && <Check size={15} />}</i>)}
           </div>
           <div className="poem-verses"><span aria-current={muted || active === round ? 'true' : undefined}>{verses[round].text}</span></div>
-          <p className="garden-prompt" role="status">{celebrating ? '全都找到了！' : solved ? '贴好啦！'
+          <p className="garden-prompt" role="status">{paused && solved ? '点箭头接着玩' : celebrating ? '全都找到了！' : solved ? '贴好啦！'
             : retry ? '试试亮起来的那张' : game === 'place' ? '点一点，贴到影子上' : muted ? '找一找，哪张画一样？' : '听一听，找一张画'}</p>
         </div> : <div className="garden-lines poem-verses" aria-label="本诗贴纸">
           {ids.map((id, i) => {
@@ -489,7 +511,9 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
             {playingAll ? <Square /> : <Play />}{playingAll ? stopLabel : playLabel}
           </button>
           {game ? <>
-            <button type="button" onClick={replay} disabled={solved}>{muted ? <Eye /> : <RotateCcw />}{hintLabel}</button>
+            <button type="button" onClick={replay} disabled={solved && !paused}>
+              {paused && solved ? <><ArrowRight />接着玩</> : <>{muted ? <Eye /> : <RotateCcw />}{hintLabel}</>}
+            </button>
             <button type="button" onClick={() => changeMode('idle')}><X />回贴纸</button>
           </> : <>
             <button type="button" onClick={() => startGame('find')}>{muted ? <><Eye />看图找画</> : <><Ear />听诗找画</>}</button>

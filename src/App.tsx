@@ -24,6 +24,7 @@ import { MagicMicStage } from './components/MagicMicStage';
 import { ParentCenterModal } from './components/ParentCenterModal';
 import { ParentalGateModal } from './components/ParentalGateModal';
 import { PoemHeaderCard } from './components/PoemHeaderCard';
+import { PictureRelay } from './components/PictureRelay';
 import { SleepyGuardOverlay } from './components/SleepyGuardOverlay';
 import { StickerGarden } from './components/StickerGarden';
 import { StickerRewardModal } from './components/StickerRewardModal';
@@ -45,6 +46,7 @@ export const App: React.FC = () => {
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
   const [screen, setScreen] = useState<AppScreen>(readScreen);
   const muted = React.useSyncExternalStore(subscribeClassroomMute, getClassroomMute);
+  const [entered, setEntered] = useState(!inClassroom || typeof IntersectionObserver === 'undefined');
   const grade = readGrade();
   const rewardRequest = useRef<symbol | null>(null);
   const gardenPoem = useRef<PoemId | undefined>(undefined);
@@ -60,6 +62,17 @@ export const App: React.FC = () => {
   });
   const activeSeconds = useRef(0);
   const [readingNotice, setReadingNotice] = useState<'loading' | 'retrying' | 'backup' | ReadingFailure | null>(null);
+
+  useEffect(() => {
+    if (entered) return;
+    // The simulator warms up an offscreen iframe before the child chooses the classroom game.
+    // Keep the host handshake live, but wait until the frame is on screen to mount a talking scene.
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting && entry.intersectionRatio > 0)) setEntered(true);
+    });
+    observer.observe(document.documentElement);
+    return () => observer.disconnect();
+  }, [entered]);
 
   useEffect(() => {
     reportClassroomView(screen, sleepGuardOpen);
@@ -132,11 +145,11 @@ export const App: React.FC = () => {
 
   // Sync background music preference
   useEffect(() => {
-    const syncBgm = () => soundEngine.setBgmActive(!muted && progress.settings.bgmEnabled && !sleepGuardOpen && !document.hidden);
+    const syncBgm = () => soundEngine.setBgmActive(entered && !muted && progress.settings.bgmEnabled && !sleepGuardOpen && !document.hidden);
     syncBgm();
     document.addEventListener('visibilitychange', syncBgm);
     return () => document.removeEventListener('visibilitychange', syncBgm);
-  }, [muted, progress.settings.bgmEnabled, sleepGuardOpen]);
+  }, [entered, muted, progress.settings.bgmEnabled, sleepGuardOpen]);
 
   const startBreak = useCallback(() => {
     voiceManager.stopSpeech();
@@ -148,25 +161,31 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!sleepGuardOpen) return;
+    if (!entered || !sleepGuardOpen) return;
     void voiceManager.speak('sleep_guard');
     return () => voiceManager.stopSpeech();
-  }, [sleepGuardOpen]);
+  }, [entered, sleepGuardOpen]);
 
   // Eye-care active usage timer
   useEffect(() => {
     const limitMin = progress.settings.limitMinutes;
-    if (limitMin <= 0 || sleepGuardOpen) return;
+    if (!entered || limitMin <= 0 || sleepGuardOpen) return;
 
     const timer = window.setInterval(() => {
       if (!document.hidden && ++activeSeconds.current >= limitMin * 60) startBreak();
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [progress.settings.limitMinutes, sleepGuardOpen, startBreak]);
+  }, [entered, progress.settings.limitMinutes, sleepGuardOpen, startBreak]);
 
   const handleEnterPoem = (poemId: PoemId) => {
     navigate({ poem: poemId, ...(inClassroom && { grade: String(POEMS[poemId].grade) }) });
+  };
+
+  const startRelay = (poemId: PoemId) => {
+    soundEngine.unlockAudio();
+    navigate({ view: 'relay', poem: poemId, grade: String(POEMS[poemId].grade), term: null, entry: null },
+      screen.kind === 'home' ? 'push' : 'replace');
   };
 
   const selectGrade = (next: PoemConfig['grade']) => {
@@ -178,7 +197,8 @@ export const App: React.FC = () => {
   };
 
   const goHome = () => {
-    navigate({ view: null, term: null, entry: null, poem: null }, 'up');
+    const shelf = screen.kind === 'relay' ? { grade: String(POEMS[screen.poemId].grade) } : {};
+    navigate({ view: null, term: null, entry: null, poem: null, ...shelf }, 'up');
   };
 
   const handleBackHome = () => {
@@ -236,6 +256,8 @@ export const App: React.FC = () => {
   const waiting = readingNotice === 'loading' || readingNotice === 'retrying';
   const usingBackup = !!readingNotice && !waiting;
 
+  if (!entered) return null;
+
   return (
     <div
       className="app-viewport"
@@ -245,7 +267,7 @@ export const App: React.FC = () => {
     >
       <div className="stage-frame">
         {!sleepGuardOpen && <>
-        {readingNotice && (screen.kind !== 'poem' || waiting) && <div className="reading-notice" role="status">
+        {readingNotice && ((screen.kind !== 'poem' && screen.kind !== 'relay') || waiting) && <div className="reading-notice" role="status">
           {readingNotice === 'loading' ? '正在加载真人朗读…' : readingNotice === 'retrying' ? '正在重连真人录音…'
             : readingNotice === 'backup' ? '正在使用备用朗读' : readingFailureMessage(readingNotice) + '。已切换到备用朗读。'}
           {waiting && <button type="button" onClick={() => voiceManager.useBackupNow()}>
@@ -258,10 +280,16 @@ export const App: React.FC = () => {
             onSelectGrade={selectGrade}
             progress={progress}
             onSelectPoem={handleEnterPoem}
+            onRelay={startRelay}
             onOpenLibrary={openLibrary}
             onOpenGarden={() => { gardenPoem.current = undefined; navigate({ view: 'garden' }); }}
             onOpenParentGate={() => setGatePurpose('parentCenter')}
           />
+        )}
+
+        {screen.kind === 'relay' && (
+          <PictureRelay poem={POEMS[screen.poemId]} usingBackup={usingBackup} onSelect={startRelay}
+            onBack={goHome} onPlay={() => navigate({ view: null, poem: screen.poemId }, 'replace')} />
         )}
 
         {screen.kind === 'library' && (
@@ -318,6 +346,7 @@ export const App: React.FC = () => {
         {screen.kind === 'reward' && (
           <StickerRewardModal
             poemId={screen.poemId}
+            onRelay={() => startRelay(screen.poemId)}
             newlyUnlocked={screen.newlyUnlocked}
             onGoGarden={() => {
               gardenPoem.current = screen.poemId;

@@ -1,6 +1,6 @@
 import { inClassroom } from '../classroom';
 import { useEffect, useRef } from 'react';
-import { Home, Flower2 } from 'lucide-react';
+import { Home, Flower2, MessagesSquare } from 'lucide-react';
 import { POEMS, STICKERS } from '../data/poems';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
@@ -14,10 +14,11 @@ interface StickerRewardModalProps {
   poemId: PoemId;
   newlyUnlocked: StickerId[];
   onGoGarden: () => void;
+  onRelay: () => void;
   onBackHome: () => void;
 }
 
-export function StickerRewardModal({ poemId, newlyUnlocked, onGoGarden, onBackHome }: StickerRewardModalProps) {
+export function StickerRewardModal({ poemId, newlyUnlocked, onGoGarden, onRelay, onBackHome }: StickerRewardModalProps) {
   const poem = POEMS[poemId];
   const particles = useRef<ParticleCanvasHandle>(null);
   const newStickers = newlyUnlocked.length > 0;
@@ -50,6 +51,9 @@ export function StickerRewardModal({ poemId, newlyUnlocked, onGoGarden, onBackHo
         <div className="reward-actions">
           <button type="button" onClick={openGarden} className="toy-btn reward-garden">
             <Flower2 /><span>去百宝园贴一贴</span>
+          </button>
+          <button type="button" onClick={onRelay} className="toy-btn reward-relay">
+            <MessagesSquare /><span>看图接诗</span>
           </button>
           <button type="button" onClick={onBackHome} className="toy-btn reward-home">
             <Home /><span>{inClassroom ? '回教室' : '回去选诗'}</span>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Circle, Square, Triangle, Volume2 } from 'lucide-react';
+import { ArrowRight, Check, Circle, Play, Square, Triangle, Volume2 } from 'lucide-react';
 import { voiceManager } from '../../audio/voiceManager';
 import { classroomMuted } from '../../classroom';
 import { CHOICE_SHAPES, type GuidedQuestion } from '../../data/verseQuestions';
@@ -13,7 +13,7 @@ type Props = {
   clue: PoemLine;
   spokenQuizzes: boolean;
   replaySignal: number;
-  onContinue: () => void;
+  onContinue: (outcome: 'answered' | 'skipped') => void;
 };
 
 export function VerseQuiz({ question, clue, spokenQuizzes, replaySignal, onContinue }: Props) {
@@ -90,6 +90,13 @@ export function VerseQuiz({ question, clue, spokenQuizzes, replaySignal, onConti
     } else answer(index);
   }
 
+  function continueReading() {
+    // Cancel the queued choices before starting the full poem, even midway through a hint.
+    ++turn.current;
+    voiceManager.stopSpeech();
+    onContinue(solved ? 'answered' : 'skipped');
+  }
+
   return <section className="verse-question" aria-labelledby="verse-prompt">
     <div className="verse-question__heading">
       <h2 id="verse-prompt">{question.prompt}</h2>
@@ -110,9 +117,16 @@ export function VerseQuiz({ question, clue, spokenQuizzes, replaySignal, onConti
       })}
     </div>
     {result && <p role="status">{solved ? question.explanation : `再想想这句：“${clue.text}”`}</p>}
-    {solved ? <button type="button" className="verse-question__continue" onClick={onContinue}>
-      <ArrowRight aria-hidden="true" />{classroomMuted ? '看全诗，去跟读' : '听全诗，去跟读'}</button>
-      : guided && <button type="button" className="verse-question__confirm" disabled={selected === null}
-        onClick={() => { if (selected !== null) answer(selected); }}><Check aria-hidden="true" />选这个</button>}
+    <div className="verse-question__actions">
+      {solved ? <button type="button" className="verse-question__continue" onClick={continueReading}>
+        <ArrowRight aria-hidden="true" />{classroomMuted ? '看全诗，去跟读' : '听全诗，去跟读'}</button>
+        : <>
+          <button type="button" className="verse-question__listen" onClick={continueReading}>
+            <Play aria-hidden="true" fill="currentColor" />{classroomMuted ? '先看全诗' : '先听全诗'}
+          </button>
+          {guided && <button type="button" className="verse-question__confirm" disabled={selected === null}
+            onClick={() => { if (selected !== null) answer(selected); }}><Check aria-hidden="true" />选这个</button>}
+        </>}
+    </div>
   </section>;
 }

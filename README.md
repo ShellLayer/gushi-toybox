@@ -1,8 +1,16 @@
 # 古诗小乐园
 
-[在线试玩](https://shelllayer.github.io/gushi-toybox/) · [课本诵读](https://shelllayer.github.io/gushi-toybox/?view=library)
+[在线试玩](https://shelllayer.github.io/gushi-toybox/) · [看图接诗](https://shelllayer.github.io/gushi-toybox/?view=relay&poem=yonge) · [课本诵读](https://shelllayer.github.io/gushi-toybox/?view=library) · [分龄玩法与优化方案](./古诗游戏优化方案.md)
 
 面向小学一至四年级的有声互动绘本。孩子在水墨画里找景物、做动作，听与画面对应的诗句，随后跟读全诗并领取贴纸。首页按年级选诗。教材版次、页码和配音来源见[教材与配音](./教材与配音.md)。
+
+## 还不识字也能玩
+
+在首页点绿色对话泡泡「看图接诗」，或在「听示范」选好诗后点「接诗」。先用「接一个字」听“曲项向天……”，等孩子说“歌”或做一个伸脖子的动作。点大图听完整下句，点绿箭头接着玩。熟悉以后换「接一整句」。两种玩法都可以重听，没有倒计时，不开麦克风，也不判分。
+
+15 首互动诗共 31 轮。接完最后一句，会从头连读全诗，图卡和原文逐句点亮。读完再邀请孩子做一个动作。整句与全诗沿用原有朗读来源，补字提示和动作邀请使用单独制作的合成语音。
+
+在兔兔模拟器中，从幼儿园点「背古诗」→「更多古诗」→「看图接诗」。预加载期间不会开始朗读或累计护眼时间。静音时可以看图、点亮下句，最后点「看全诗」。
 
 ## 课本诵读
 
@@ -34,7 +42,7 @@
 | 四年级下册 | 四时田园杂兴（其二十五） | 看梅杏、麦花和篱落旁的蜻蜓 |
 | 四年级下册 | 宿新市徐公店 | 沿小路追黄蝶，在菜花里寻踪 |
 
-三、四年级每首诗画都有一道结合原诗的选答题。游戏先读题，再依次读出圆圈、三角形和方块代表的答案，读到的选项会亮起。孩子可以点图形反复试听或改选，点对勾后才作答。选错时听关键诗句，再选一次。答对后听讲解，点箭头进入跟读。家长可在「家长中心」关闭「问答语音引导」，改为看字直接选答。可从[三年级](https://shelllayer.github.io/gushi-toybox/?grade=3)或[四年级](https://shelllayer.github.io/gushi-toybox/?grade=4)书架开始。
+三、四年级每首诗画都有一道结合原诗的选答题。游戏先读题，再依次读出圆圈、三角形和方块代表的答案，读到的选项会亮起。孩子可以点图形反复试听或改选，点对勾后才作答。选错时听关键诗句，再选一次。答对后听讲解，点箭头进入跟读。随时可以点红色播放键「先听全诗」跳过问答，静音时显示「先看全诗」。家长可在「家长中心」关闭「问答语音引导」，改为看字直接选答。可从[三年级](https://shelllayer.github.io/gushi-toybox/?grade=3)或[四年级](https://shelllayer.github.io/gushi-toybox/?grade=4)书架开始。
 
 点首页各张封面的喇叭，可以直接听这首诗。点画面进入互动诗画。《咏鹅》《江南》《春晓》提供操作进度，另外十二首可点「自己找」，听线索从两处印记中选景物。
 
@@ -70,9 +78,11 @@ npm run preview
 
 运行 `npm run preview` 后，可用 Python Playwright 回测麦克风权限、护眼定时、贴纸重置、跨标签页进度和手机播放。使用已安装的 Edge 时运行 `python scripts/test_regressions.py http://localhost:4173/ --channel msedge`。用 `python scripts/test_child_controls.py http://localhost:4173/ --channel msedge` 复测封面点听、逐句跟读、自己找和慢网切换。
 
-## 更新配音
+用 `python scripts/test_picture_relay.py http://localhost:4173/ --channel msedge --all-poems` 检查 15 首接诗、切换难度、预加载、静音和中途恢复。加上 `--official` 检查在线原声及逐句终点。用 `python scripts/test_quiz_guidance.py http://localhost:4173/ --channel msedge` 检查语音选答和跳过问答。
 
 用 `python scripts/test_garden_rhythm.py http://localhost:4173/ --channel msedge --official --all-poems` 复测每句贴纸、连读、旧档补齐和两种配对玩法。
+
+## 更新配音
 
 教材原声由浏览器从央广网直接播放。各年级的音源、朗读者、逐句起止时间和台词见 `src/data/poems.ts`、`src/data/grade3.ts`、`src/data/grade4.ts`。关卡无法载入原声时会提示并播放本地备用朗读。全局提示位于 `src/data/voiceManifest.ts`。更新这些台词后可用以下命令重新生成相应音频。
 

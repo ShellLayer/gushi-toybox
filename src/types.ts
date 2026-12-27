@@ -95,6 +95,7 @@ export interface PoemSceneProps {
 export type AppScreen =
   | { kind: 'home' }
   | { kind: 'library' }
+  | { kind: 'relay'; poemId: PoemId }
   | { kind: 'poem'; poemId: PoemId }
   | { kind: 'mic'; poemId: PoemId }
   | { kind: 'reward'; poemId: PoemId; newlyUnlocked: StickerId[] }

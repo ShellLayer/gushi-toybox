@@ -3,7 +3,7 @@ import { GRADES, GRADE_LABELS } from '../types';
 import { artworkUrl, coverUrl } from '../utils/assetUrls';
 import React, { useState } from 'react';
 import { ReadingDialog } from './ReadingDialog';
-import { ArrowUpRight, BookOpen, Check, ChevronRight, Flower2, Headphones, LockKeyhole, Volume2, VolumeX } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Check, ChevronRight, Flower2, Headphones, LockKeyhole, MessagesSquare, Volume2, VolumeX } from 'lucide-react';
 import { POEM_LIST, STICKER_LIST } from '../data/poems';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
@@ -17,13 +17,14 @@ interface HomeMapProps {
   onSelectGrade: (grade: Grade) => void;
   progress: ProgressState;
   onSelectPoem: (poemId: PoemId) => void;
+  onRelay: (poemId: PoemId) => void;
   onOpenGarden: () => void;
   onOpenLibrary: () => void;
   onOpenParentGate: () => void;
 }
 
 export const HomeMap: React.FC<HomeMapProps> = ({
-  grade, onSelectGrade, progress, onSelectPoem, onOpenGarden, onOpenLibrary, onOpenParentGate,
+  grade, onSelectGrade, progress, onSelectPoem, onRelay, onOpenGarden, onOpenLibrary, onOpenParentGate,
 }) => {
   const [listening, setListening] = useState<{ poemId: PoemId; autoplay: boolean } | null>(null);
   React.useEffect(() => {
@@ -59,6 +60,9 @@ export const HomeMap: React.FC<HomeMapProps> = ({
             ? `已读 ${progress.completedPoems.length} / ${POEM_LIST.length} 首 · 小红花 ${progress.flowerCount} 朵`
             : classroomMuted ? '点一幅画，看看诗里的景物。' : '点画入诗，点小喇叭听朗读。'}</p>
           <div className="home-reading-actions">
+            <button type="button" className="home-relay" onClick={() => onRelay(nextPoem.id)}>
+              <MessagesSquare size={20} aria-hidden="true" />看图接诗
+            </button>
             <button className="library-read" type="button" onClick={onOpenLibrary}>
               <Headphones size={18} />课本诵读<ChevronRight size={17} />
             </button>
@@ -105,7 +109,8 @@ export const HomeMap: React.FC<HomeMapProps> = ({
           ))}
         </div>
       </section>
-      {listening && <ReadingDialog initialPoem={listening.poemId} autoplay={listening.autoplay} onClose={() => setListening(null)} />}
+      {listening && <ReadingDialog initialPoem={listening.poemId} autoplay={listening.autoplay}
+        onRelay={onRelay} onClose={() => setListening(null)} />}
     </main>
   );
 };

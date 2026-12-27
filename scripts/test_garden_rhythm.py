@@ -18,6 +18,7 @@ const originalPlay = HTMLMediaElement.prototype.play;
 const originalPause = HTMLMediaElement.prototype.pause;
 window.readings = [];
 const tracks = new Map();
+window.allPaused = () => [...tracks.keys()].every(player => player.paused);
 HTMLMediaElement.prototype.play = function() {
   const record = { url: this.currentSrc || this.src, samples: [] };
   // After a source switch currentSrc may still report the previous file until metadata arrives.
@@ -229,6 +230,46 @@ async def every_sticker(browser, base, album):
         print("PASS", album["title"], len(ids), "individual stickers and automatic full reading", flush=True)
 
 
+async def pause_round(browser, base):
+    async with await context_for(browser, offline=True) as context:
+        page = await context.new_page()
+        await page.goto(base + "?view=garden")
+
+        async def background():
+            await page.evaluate("""() => {
+              Object.defineProperty(document, 'hidden', {value:true, configurable:true});
+              document.dispatchEvent(new Event('visibilitychange'));
+            }""")
+            before = await page.evaluate("readings.length")
+            await page.wait_for_timeout(1200)
+            await page.evaluate("""() => {
+              delete document.hidden;
+              document.dispatchEvent(new Event('visibilitychange'));
+            }""")
+            await page.wait_for_timeout(250)
+            assert await page.evaluate("readings.length") == before
+            assert await page.evaluate("window.allPaused()")
+
+        await button(page, "大白鹅").tap()
+        await expect(page.locator(".garden-token .garden-tick")).to_have_count(1)
+        await background()
+        await expect(page.locator(".garden-token .garden-tick")).to_have_count(1)
+        await button(page, "贴回画里").tap()
+        await button(page, "大白鹅").tap()
+        await expect(page.locator(".garden-stuck")).to_have_count(1)
+        await background()
+        await expect(page.locator(".garden-stuck")).to_have_count(1)
+        await button(page, "接着玩").tap()
+        await expect(page.locator(".sticker-garden")).to_have_attribute("data-verse", "1")
+        pair = page.locator(".garden-choices button")
+        choices = await pair.evaluate_all("els => els.map(el => el.dataset.sticker)")
+        await background()
+        assert await pair.evaluate_all("els => els.map(el => el.dataset.sticker)") == choices
+        await button(page, "唱歌的鹅").tap()
+        await expect(page.locator(".sticker-garden")).to_have_attribute("data-verse", "2")
+        print("PASS background stops speech and keeps heard stickers, solved and pending rounds", flush=True)
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url")
@@ -238,7 +279,7 @@ async def main():
     args = parser.parse_args()
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(channel=args.channel)
-        checks = [lesson(browser, args.url), album(browser, args.url, False)]
+        checks = [lesson(browser, args.url), album(browser, args.url, False), pause_round(browser, args.url)]
         if args.official:
             checks.append(album(browser, args.url, True))
         try:

@@ -137,11 +137,11 @@ function PictureSpread({
   const line = poem.lines[currentStep];
   const action = PICTURE_ACTIONS[poemId]?.[currentStep] ?? GENERIC_ACTION;
   const [revealedStep, setRevealedStep] = useState(-1);
-  const [questionDone, setQuestionDone] = useState(false);
+  const [questionOutcome, setQuestionOutcome] = useState<'answered' | 'skipped' | null>(null);
   const [searching, setSearching] = useState(false);
   const [retryStep, setRetryStep] = useState(-1);
   const [searchStart, setSearchStart] = useState(-1);
-  const question = !line && !questionDone ? VERSE_QUESTIONS[poemId] : undefined;
+  const question = !line && !questionOutcome ? VERSE_QUESTIONS[poemId] : undefined;
   const lastActivation = useRef(-1);
   const lastReplay = useRef(replaySignal);
   const origin = useRef<{ x: number; y: number; pointerId: number } | null>(null);
@@ -164,7 +164,7 @@ function PictureSpread({
 
     void (async () => {
       if (!line) {
-        if (!replay) soundEngine.playCelebration();
+        if (!replay && questionOutcome !== 'skipped') soundEngine.playCelebration();
         await voiceManager.reviewPoem(poem.id);
         if (active) callbacks.current.onPoemFinish();
         return;
@@ -185,7 +185,7 @@ function PictureSpread({
       active = false;
       voiceManager.stopSpeech();
     };
-  }, [currentStep, line, poem, replaySignal, revealed, question, searching, searchStart, retry, classroomMuted]);
+  }, [currentStep, line, poem, replaySignal, revealed, question, questionOutcome, searching, searchStart, retry, classroomMuted]);
 
   function reveal() {
     if (!line || lastActivation.current === currentStep) return;
@@ -260,7 +260,7 @@ function PictureSpread({
       )}
       <ParticleCanvas ref={particles} />
       {question && <VerseQuiz question={question} clue={poem.lines[question.clueLine]}
-        spokenQuizzes={spokenQuizzes} replaySignal={replaySignal} onContinue={() => setQuestionDone(true)} />}
+        spokenQuizzes={spokenQuizzes} replaySignal={replaySignal} onContinue={setQuestionOutcome} />}
       {!question && <div className="illustrated-poem__caption" role="status">
         {line && !revealed && !searching && <GestureIcon size={18} aria-hidden="true" />}
         {line ? (revealed ? line.text : retry && searching ? '再试试另一处' : action.label) : classroomMuted ? '看一遍全诗' : '听一遍全诗'}

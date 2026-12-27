@@ -44,7 +44,9 @@ function publishView() {
 
 export function reportClassroomView(screen: AppScreen, resting: boolean) {
   if (!inClassroom) return;
-  const section = 'poemId' in screen ? screen.poemId : screen.kind === 'home' ? 'books' : screen.kind;
+  // A relay isn't the poem's story. The host should still accept a tap on that poem's tab.
+  const section = screen.kind === 'home' ? 'books' : screen.kind === 'relay' ? 'relay'
+    : 'poemId' in screen ? screen.poemId : screen.kind;
   lastView = { section, resting };
   publishView();
 }

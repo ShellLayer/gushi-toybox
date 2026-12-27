@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Headphones, Pause, Play, Repeat2, Volume2, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Headphones, MessagesSquare, Pause, Play, Repeat2, X } from 'lucide-react';
+import { StickerArt } from './StickerArt';
 import { GRADES, GRADE_LABELS, type PoemId } from '../types';
 import { POEMS, POEM_LIST, verseAtTime } from '../data/poems';
 import audioCues from '../data/voiceCues.json';
@@ -11,13 +12,14 @@ import { coverUrl, voiceClipUrl } from '../utils/assetUrls';
 interface ReadingDialogProps {
   initialPoem: PoemId;
   autoplay: boolean;
+  onRelay: (poemId: PoemId) => void;
   onClose: () => void;
 }
 
 type Part = 'full' | number;
 const backupStarts: Record<string, number[]> = audioCues;
 
-export function ReadingDialog({ initialPoem, autoplay, onClose }: ReadingDialogProps) {
+export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: ReadingDialogProps) {
   const [poemId, setPoemId] = useState(initialPoem);
   const request = useRef(0);
   const [playing, setPlaying] = useState<Part | null>(null);
@@ -148,7 +150,7 @@ export function ReadingDialog({ initialPoem, autoplay, onClose }: ReadingDialogP
               <button type="button" key={verse.start} aria-label={`朗读“${verse.text}”`}
                 data-active={index === activeVerse} aria-current={index === activeVerse ? 'true' : undefined}
                 onClick={() => void play(index, practice !== null)}>
-                <Volume2 size={15} aria-hidden="true" />{verse.text}
+                <StickerArt stickerId={poem.rewardStickers[index]} size={36} />{verse.text}
               </button>
             ))}
           </div>
@@ -164,6 +166,10 @@ export function ReadingDialog({ initialPoem, autoplay, onClose }: ReadingDialogP
             onClick={() => void play(lastVerse ? 0 : practice + 1, true)}>
             {lastVerse ? <Repeat2 /> : <ArrowRight />}{lastVerse ? '再练一遍' : '下一句'}
           </button>}
+          <button type="button" className="reading-echo reading-relay" aria-label="看图接诗"
+            onClick={() => { stop(); onRelay(poemId); }}>
+            <MessagesSquare size={18} aria-hidden="true" />接诗
+          </button>
         </div>
         <div className="reading-hint" role="status">
           {loading

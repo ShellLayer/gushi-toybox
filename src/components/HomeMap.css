@@ -196,3 +196,28 @@
   .tutu-classroom .book-picture { height: clamp(64px, calc(100cqh - 188px), 26cqh); }
   .tutu-classroom .book-listen { width: 39px; top: 2px; right: 2px; }
 }
+
+.library-home .home-relay {
+  display: inline-flex; align-items: center; gap: .46em; padding: .62em .95em; border: 1px solid #294f40;
+  border-radius: 6px; background: #2e5f4c; color: #fff9ea; font-weight: 700;
+  font-size: clamp(14px,1.5cqw,21px); min-height: 44px;
+}
+.library-home .home-relay:hover { background: #214f3e; }
+.library-home .reading-player { gap: 6px; flex-wrap: nowrap; }
+.library-home .reading-player button { padding-inline: 6px; white-space: nowrap; gap: 4px; }
+.library-home .reading-player .reading-relay { color: #fdf9ea; background: #8e412d; flex: .8; }
+.library-home .reading-player .reading-relay svg { flex: none; }
+.library-home .reading-verses button { padding: 1px 10px; }
+@media (orientation: portrait) and (max-width: 595px) {
+  .library-home .home-reading-actions { gap: 6px; }
+  .library-home .home-adventure { display: none; }
+}
+@media (max-width: 390px), (orientation: landscape) and (max-height: 520px) {
+  .library-home .reading-player button { padding-inline: 4px; font-size: 13px; }
+  .library-home .reading-player { gap: 4px; }
+  .library-home .reading-player .reading-echo svg { width: 17px; }
+  .library-home .reading-verses button svg { width: 32px; height: 32px; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .tutu-classroom .library-home .home-relay { min-height: 42px; padding: 5px 8px; }
+}
