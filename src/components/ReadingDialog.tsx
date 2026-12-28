@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Headphones, MessagesSquare, Pause, Play, Repeat2, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Headphones, MessagesSquare, Pause, Play, Repeat2, Square, Volume2, X } from 'lucide-react';
 import { StickerArt } from './StickerArt';
 import { GRADES, GRADE_LABELS, type PoemId } from '../types';
-import { POEMS, POEM_LIST, titleStarts, verseAtTime } from '../data/poems';
+import { creditEnds, POEMS, POEM_LIST, titleStarts, verseAtTime } from '../data/poems';
 import audioCues from '../data/voiceCues.json';
 import { voiceManager } from '../audio/voiceManager';
 import { soundEngine } from '../audio/soundEngine';
@@ -16,7 +16,7 @@ interface ReadingDialogProps {
   onClose: () => void;
 }
 
-type Part = 'full' | number;
+type Part = 'full' | 'credit' | number;
 const backupStarts: Record<string, number[]> = audioCues;
 
 export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: ReadingDialogProps) {
@@ -37,8 +37,10 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
   const verses = poem.lines.flatMap(line => line.verses);
   const officialStarts = verses.map(verse => verse.start);
   const localStarts = backupStarts[poem.fullVoiceKey];
+  const creditEnd = creditEnds[poemId];
+  const localCredit = backup || creditEnd === null;
   const afterPoem = playing === 'full' && !backup && position !== null && position >= verses[verses.length - 1].end;
-  const activeVerse = afterPoem ? null : typeof playing === 'number' ? playing : position !== null
+  const activeVerse = afterPoem ? null : playing === 'credit' ? -1 : typeof playing === 'number' ? playing : position !== null
     ? verseAtTime(backup ? localStarts : officialStarts, position) : practice;
   const lastVerse = practice === verses.length - 1;
   const loading = playing !== null && (position === null || retrying);
@@ -96,19 +98,27 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
     const ticket = ++request.current;
     lastPart.current = part;
     setSlow(false);
-    const starts = useBackup ? localStarts : officialStarts;
-    const first = useBackup || entireTrack ? 0 : titleStarts[poemId];
-    const last = useBackup || (entireTrack && part === 'full') ? Infinity : verses[verses.length - 1].end;
-    const start = part === 'full' ? (useBackup === backup ? resumeAt ?? first : first) : starts[part];
-    const end = part === 'full' ? last : useBackup ? starts[part + 1] ?? last : verses[part].end;
-    setBackup(useBackup);
+    const local = useBackup || (part === 'credit' && creditEnd === null);
+    const full = !local && entireTrack && part === 'full';
+    let start = local || full ? 0 : titleStarts[poemId];
+    let end = local || full ? Infinity : verses[verses.length - 1].end;
+    if (part === 'full') {
+      if (useBackup === backup) start = resumeAt ?? start;
+    } else if (part === 'credit') {
+      end = local ? localStarts[0] - .06 : creditEnd!;
+    } else {
+      start = local ? localStarts[part] : officialStarts[part];
+      end = local ? localStarts[part + 1] ?? Infinity : verses[part].end;
+    }
+    // A one-off auxiliary author prompt must not change the preferred full-poem reader.
+    if (part !== 'credit' || creditEnd !== null) setBackup(useBackup);
     setPlaying(part);
     setPractice(echo && typeof part === 'number' ? part : null);
     setFailure(null);
     setRetrying(false);
     setPosition(null);
     setResumeAt(null);
-    const url = useBackup ? voiceClipUrl(poem.fullVoiceKey) : poem.readingAudio;
+    const url = local ? voiceClipUrl(poem.fullVoiceKey) : poem.readingAudio;
     const result = await voiceManager.listenToTextbook({ url, start, end }, now => {
       if (request.current !== ticket) return;
       setPosition(now);
@@ -130,6 +140,11 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
       <div className="reading-sheet">
         <header>
           <h2 id="reading-title"><Headphones size={21} />听示范</h2>
+          <button type="button" className="listen-credit" aria-label={playing === 'credit' ? '停止报读' : '听诗名和作者'}
+            onClick={() => void play('credit')}>
+            {playing === 'credit' ? <Square size={16} /> : <Volume2 size={18} />}
+            {playing === 'credit' ? '停止' : '听作者'}{localCredit && <small>辅助</small>}
+          </button>
           <button type="button" className="reading-close" aria-label="关闭示范朗读" onClick={onClose}><X size={20} /></button>
         </header>
         <label className="reading-select">选诗
@@ -188,7 +203,7 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
           </a>}
         </div>}
         <div className="reading-credit">
-          {backup ? <><span>备用朗读 · 普通话合成</span>
+          {playing === 'credit' && localCredit ? <span>诗名和作者 · 普通话合成</span> : backup ? <><span>备用朗读 · 普通话合成</span>
             <button type="button" onClick={() => void play('full', false, false)}>重试教材原声</button></>
             : <><span>教材示范诵读 · {poem.reader}</span>
             <a target="_blank" rel="noopener noreferrer" href={poem.readingUrl}

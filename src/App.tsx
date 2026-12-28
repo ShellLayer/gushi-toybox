@@ -19,6 +19,7 @@ import {
 import type { AppScreen, EyeCareSettings, PlacedSticker, PlayMode, PoemConfig, PoemId, PoemSceneProps, ProgressState, StickerId } from './types';
 import { navigate, readGrade, readScreen } from './navigation';
 import { HomeMap } from './components/HomeMap';
+import { RecitationLibrary } from './components/RecitationLibrary';
 import { MagicMicStage } from './components/MagicMicStage';
 import { ParentCenterModal } from './components/ParentCenterModal';
 import { ParentalGateModal } from './components/ParentalGateModal';
@@ -33,11 +34,6 @@ import { YongEScene } from './components/scenes/YongEScene';
 
 import { IllustratedPoemScene } from './components/scenes/IllustratedPoemScene';
 import { PoetryPlay } from './components/play/PoetryPlay';
-
-// Keep the 135-entry textbook catalogue out of the classroom's initial poetry download.
-const RecitationLibrary = React.lazy(async () => ({
-  default: (await import('./components/RecitationLibrary')).RecitationLibrary,
-}));
 
 const classicScenes: Partial<Record<PoemId, React.ComponentType<PoemSceneProps>>> = {
   yonge: YongEScene,
@@ -310,14 +306,12 @@ export const App: React.FC = () => {
               ? () => navigate({ view: 'garden', poem: null }, 'up') : goHome} />}
 
         {screen.kind === 'library' && (
-          <React.Suspense fallback={<div className="shelf-wait" role="status">正在翻开课本…</div>}>
           <RecitationLibrary grade={grade} onHome={goHome} onGame={handleEnterPoem}
             practised={progress.practisedReadings} onPractise={(id, marked) => void changeProgress(prev => {
               const marks = new Set(prev.practisedReadings);
               if (marked) marks.add(id); else marks.delete(id);
               return { ...prev, practisedReadings: [...marks] };
             })} />
-          </React.Suspense>
         )}
 
         {screen.kind === 'poem' && (

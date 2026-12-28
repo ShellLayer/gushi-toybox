@@ -95,7 +95,8 @@ final class SafariAudioTests: XCTestCase {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:4173/ios-test.html?activity=play")))
         let labels = ["诗境探索", "找一找大白鹅", "返回", "亲子小剧场", "我演大白鹅", "演好啦", "换角色",
-                      "返回", "自由贴画", "贴上大白鹅", "下一首", "贴上小红鲤", "收起贴纸", "撤销"]
+                      "返回", "自由贴画", "贴上大白鹅", "下一首", "贴上小红鲤", "收起贴纸", "撤销",
+                      "返回", "听示范", "听诗名和作者"]
         for (index, label) in labels.enumerated() {
             try tap(label, number: 31 + index, in: safari)
         }

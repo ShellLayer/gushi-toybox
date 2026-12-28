@@ -29,7 +29,6 @@
 .library-home .play-entries button:active, .garden-nav .garden-studio:active { background: #f5dfbc; }
 .garden-nav .garden-studio { min-height: 43px; font-size: clamp(15px,1.7cqw,22px); gap: 5px; }
 .garden-studio .play-art { width: 2.1em; }
-.shelf-wait { padding: 24px; color: #284b3f; text-align: center; }
 .garden-pages [data-heading=true], .relay-top [data-heading=true] h1,
 .reading-illustration[data-heading=true] h3, .poem-byline[data-heading=true] strong,
 .rec-detail h2[data-heading=true], .rec-detail h2[data-heading=true] + .rec-author { color: #9c3f22; }

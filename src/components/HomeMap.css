@@ -111,6 +111,15 @@
 .reading-sheet header, .reading-sheet header h2, .reading-select { display: flex; align-items: center; }
 .reading-sheet header { justify-content: space-between; gap: 10px; }
 .reading-sheet h2 { margin: 0; gap: 9px; font: 700 25px/1.2 var(--serif); }
+.library-home .listen-credit { display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  background: #f4ebd6; color: #733d27; border: 1px solid #d2bc91; border-radius: 24px;
+  font-size: 14px; padding: 4px 9px; min-height: 42px; white-space: nowrap; }
+.listen-credit small { color: #7d4e30; font-size: 12px; }
+@media (max-width: 365px), (max-width: 640px) and (orientation: landscape) {
+  .reading-sheet h2 { font-size: 20px; gap: 4px; }
+  .reading-sheet h2 svg { display: none; }
+  .library-home .listen-credit { padding-inline: 6px; }
+}
 .reading-close { display: grid; place-items: center; border: 1px solid #d4c9af; border-radius: 50%; width: 36px; height: 36px; background: #f2ecdb; }
 .reading-select { margin-top: 14px; gap: 12px; font-size: 14px; }
 .reading-select select { border-radius: 5px; padding: 6px 12px; border: 1px solid #cfc1a4; background: #fffdf6; font: inherit; color: inherit; }
@@ -220,4 +229,17 @@
 }
 @media (orientation: landscape) and (max-height: 600px) {
   .tutu-classroom .library-home .home-relay { min-height: 42px; padding: 5px 8px; }
+}
+@media (orientation: landscape) and (max-width: 560px),
+       (orientation: landscape) and (max-height: 305px) {
+  .reading-dialog { width: 98vw; max-width: 98vw; }
+  .reading-sheet { padding: 6px 8px; grid-template-columns: minmax(0,1.24fr) minmax(0,1fr); column-gap: 5px; }
+  .reading-sheet header { gap: 3px; }
+  .reading-sheet h2 { font-size: 17px; white-space: nowrap; }
+  .library-home .listen-credit { font-size: 13px; padding-inline: 5px; }
+  .reading-sheet .reading-player { margin-top: 7px; }
+  .reading-sheet .reading-credit, .reading-sheet .original-track { font-size: 12px; }
+  .reading-sheet .reading-hint { margin: 2px 0; font-size: 12px; }
+  .reading-verses { gap: 0; }
+  .library-home .reading-verses button { min-height: 34px; font-size: 17px; padding: 0 2px; gap: 5px; }
 }

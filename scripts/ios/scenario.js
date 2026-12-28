@@ -75,7 +75,14 @@
         await wait(() => pieces() === 1, 'Basket');
         await tap('撤销');
         await wait(() => pieces() === 2, 'Undo');
-        await report('Safari played three picture activities with native taps and spoken invitations');
+        await tap('返回');
+        await tap('听示范');
+        await tap('听诗名和作者');
+        await heard('yonge_full');
+        await wait(() => button('听诗名和作者'), 'End of the author credit');
+        if (document.querySelector('.reading-verses [aria-current]') || !button('听全诗') ||
+            !document.querySelector('.original-track input')) throw Error('Credit changed the full-poem source');
+        await report('Safari played three picture activities and the separate author credit with native taps');
         await report('PASS');
       } finally { HTMLMediaElement.prototype.play = play; }
       return;

@@ -55,7 +55,7 @@ def fixtures():
         import {createServer} from 'vite';
         const server = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
         try {
-          const { POEM_LIST, titleStarts, TEXTBOOK_CLIPS } = await server.ssrLoadModule('/src/data/poems.ts');
+          const { POEM_LIST, titleStarts, creditEnds, TEXTBOOK_CLIPS } = await server.ssrLoadModule('/src/data/poems.ts');
           const { LIBRARY, recording } = await server.ssrLoadModule('/src/data/library.ts');
           const { scenes } = await server.ssrLoadModule('/src/data/poetryPlay.ts');
           const { VOICE_MANIFEST, replyIndices } = await server.ssrLoadModule('/src/data/voiceManifest.ts');
@@ -75,7 +75,8 @@ def fixtures():
             if (scene.stops.length!==verses.length || !scene.stops.every((s,i)=>
                 VOICE_MANIFEST['find_'+p.rewardStickers[i]]===s[2] &&
                 VOICE_MANIFEST['actout_'+p.rewardStickers[i]].includes(s[3]))) throw Error(p.title+' missing stop');
-            return {id:p.id, title:p.title, full:p.fullVoiceKey, source:p.readingAudio, stickers:p.rewardStickers, verses, replies, start, scene};
+            return {id:p.id, title:p.title, full:p.fullVoiceKey, source:p.readingAudio, stickers:p.rewardStickers,
+                    verses, replies, start, scene, creditEnd:creditEnds[p.id]};
           })));
         } finally {await server.close()}
     """

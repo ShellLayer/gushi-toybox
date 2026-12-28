@@ -187,6 +187,15 @@ export const titleStarts = {
   sishitianyuan: 7.10, suxinshi: 7.27,
 } satisfies Record<PoemId, number>;
 
+// End of the separate "listen to the author" sample. Six narrators announce only
+// the title. Keep their complete readings untouched and offer the bundled credit on request.
+export const creditEnds = {
+  yonge: null, jiangnan: 9.65, chunxiao: 12.10, jingyesi: 11.20, xiaochi: 13.85,
+  dengquelou: 14.35, yongliu: null, shanxing: null, wangtianmenshan: null,
+  jueju: 10.15, huichong: 11.15, mujiangyin: null, tixilinbi: null,
+  sishitianyuan: 15.05, suxinshi: 13.35,
+} satisfies Record<PoemId, number | null>;
+
 export const VOICE_ENTRIES = POEM_LIST.flatMap((poem) =>
   [...poem.lines.map((line) => line.voiceKey), poem.fullVoiceKey].map((key) => ({
     key, text: VOICE_MANIFEST[key], group: `《${poem.title}》`,
