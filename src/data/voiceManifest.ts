@@ -3,6 +3,7 @@ import { STICKER_LIST } from './stickers';
 import { grade3Voices } from './grade3';
 import { grade4Voices } from './grade4';
 import { questionVoices } from './verseQuestions';
+import { playVoices } from './poetryPlay';
 
 const directions: Partial<Record<StickerId, string>> = {
   fish_east: '小鱼在荷叶的右边，找找看。',
@@ -36,6 +37,20 @@ export const actionVoices = {
 
 const scripts = {
   ...actionVoices,
+  ...playVoices,
+  explore_welcome: '点点闪光的地方，找一找诗里的宝贝。也可以用手指照一照。',
+  explore_done: '都找到了！听听完整的诗吧。',
+  explore_hint: '跟着小灯笼，点一下亮起来的地方。',
+  stage_child: '轮到你啦。',
+  stage_grown: '轮到大人啦。',
+  stage_next: '拖一拖，木偶会动哦。演好了，点亮起来的木偶。',
+  stage_together: '现在，一起把整首诗演一遍吧！',
+  stage_again: '点两支弯箭头，换个角色再演一次吧。',
+  studio_welcome: '点贴纸，拖一拖，想贴哪里都可以。点画里的贴纸听一句，点上面的三角形听整首诗。',
+  studio_move: '按住贴纸，拖一拖。放进小篮子，就收好啦。',
+  studio_remove: '收好啦。点弯箭头，还能拿回来。',
+  studio_full: '画里贴满啦，先收起一张吧。',
+  pick_poem: '点一幅画，选一首喜欢的诗。',
   ...grade3Voices,
   ...grade4Voices,
   ...questionVoices,
@@ -47,7 +62,7 @@ const scripts = {
   quiz_confirm: '想选这个，就点对勾。',
   quiz_retry: '再听一句诗。听完了，可以换一个答案。',
   // 全局引导
-  welcome: '点画上的小喇叭听诗，点画里的风景玩游戏。想和我一人读一句，点绿色的对话泡泡。',
+  welcome: '点小喇叭听诗。拿放大镜找宝贝，跟两只兔子一起演戏，点蝴蝶玩贴纸。',
   echo_turn: '轮到你啦。读完这一句，点箭头听下一句。',
   echo_finish: '最后一句，自己读一读。读完了，点三角形，把整首诗连起来听一遍吧。',
   seek_start: '听一听，找一找。两个印记，哪一个说的是这句诗里的景物？',
@@ -71,8 +86,8 @@ const scripts = {
   garden_title_tixilinbi: '《题西林壁》。',
   garden_title_sishitianyuan: '《四时田园杂兴（其二十五）》。',
   garden_title_suxinshi: '《宿新市徐公店》。',
-  garden_welcome: '点贴纸，听一句。点绿色的三角形，听整首诗。',
-  garden_demo: '来玩大白鹅的贴纸吧。点一张画，听一句诗。点绿色的三角形，听整首诗。',
+  garden_welcome: '点贴纸，听一句。点绿色的三角形，听整首诗。想自己贴，点上面的蝴蝶。',
+  garden_demo: '点贴纸，听听大白鹅的诗。想自己贴，点上面的蝴蝶。',
   garden_place: '看看画里的影子，点一下和它一样的贴纸。',
   garden_place_retry: '再看看影子的样子，换一个试试。',
   garden_placed: '贴好啦！一起来听整首诗吧。',

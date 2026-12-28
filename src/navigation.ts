@@ -8,8 +8,9 @@ export type Navigate = (params: Parameters, mode?: 'push' | 'replace' | 'up') =>
 export function readScreen(): AppScreen {
   const params = new URLSearchParams(location.search);
   const poem = params.get('poem');
-  if (params.get('view') === 'relay') {
-    return { kind: 'relay', poemId: poem && Object.hasOwn(POEMS, poem) ? poem as PoemId : 'yonge' };
+  const view = params.get('view');
+  if (view === 'relay' || view === 'explore' || view === 'theater' || view === 'studio') {
+    return { kind: view, poemId: poem && Object.hasOwn(POEMS, poem) ? poem as PoemId : 'yonge' };
   }
   if (poem && Object.hasOwn(POEMS, poem)) return { kind: 'poem', poemId: poem as PoemId };
   if (params.get('view') === 'garden') return { kind: 'garden' };
@@ -22,7 +23,8 @@ export function readGrade() {
 }
 
 function level(url: URL) {
-  if (url.searchParams.get('view') === 'relay') return 'relay';
+  const view = url.searchParams.get('view');
+  if (view === 'relay' || view === 'explore' || view === 'theater' || view === 'studio') return view;
   if (url.searchParams.has('poem')) return 'poem';
   if (url.searchParams.get('view') === 'library') return url.searchParams.has('entry') ? 'entry' : 'library';
   return url.searchParams.get('view') === 'garden' ? 'garden' : 'home';

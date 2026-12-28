@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Headphones, MessagesSquare, Pause, Play, Repeat2, X } from 'lucide-react';
 import { StickerArt } from './StickerArt';
 import { GRADES, GRADE_LABELS, type PoemId } from '../types';
-import { POEMS, POEM_LIST, verseAtTime } from '../data/poems';
+import { POEMS, POEM_LIST, titleStarts, verseAtTime } from '../data/poems';
 import audioCues from '../data/voiceCues.json';
 import { voiceManager } from '../audio/voiceManager';
 import { soundEngine } from '../audio/soundEngine';
@@ -28,6 +28,7 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
   const [failure, setFailure] = useState<ReadingFailure | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [backup, setBackup] = useState(false);
+  const [entireTrack, setEntireTrack] = useState(false);
   const [slow, setSlow] = useState(false);
   const lastPart = useRef<Part>('full');
   const [practice, setPractice] = useState<number | null>(null);
@@ -36,7 +37,8 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
   const verses = poem.lines.flatMap(line => line.verses);
   const officialStarts = verses.map(verse => verse.start);
   const localStarts = backupStarts[poem.fullVoiceKey];
-  const activeVerse = typeof playing === 'number' ? playing : position !== null
+  const afterPoem = playing === 'full' && !backup && position !== null && position >= verses[verses.length - 1].end;
+  const activeVerse = afterPoem ? null : typeof playing === 'number' ? playing : position !== null
     ? verseAtTime(backup ? localStarts : officialStarts, position) : practice;
   const lastVerse = practice === verses.length - 1;
   const loading = playing !== null && (position === null || retrying);
@@ -87,7 +89,7 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
 
   async function play(part: Part, echo = false, useBackup = backup) {
     if (part === playing && useBackup === backup && echo === (practice !== null)) {
-      if (part === 'full') setResumeAt(position ?? (backup ? 0 : officialStarts[0]));
+      if (part === 'full') setResumeAt(position ?? (backup || entireTrack ? 0 : titleStarts[poemId]));
       stop();
       return;
     }
@@ -95,8 +97,8 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
     lastPart.current = part;
     setSlow(false);
     const starts = useBackup ? localStarts : officialStarts;
-    const first = useBackup ? 0 : officialStarts[0];
-    const last = useBackup ? Infinity : verses[verses.length - 1].end;
+    const first = useBackup || entireTrack ? 0 : titleStarts[poemId];
+    const last = useBackup || (entireTrack && part === 'full') ? Infinity : verses[verses.length - 1].end;
     const start = part === 'full' ? (useBackup === backup ? resumeAt ?? first : first) : starts[part];
     const end = part === 'full' ? last : useBackup ? starts[part + 1] ?? last : verses[part].end;
     setBackup(useBackup);
@@ -142,7 +144,7 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
           </select>
         </label>
         <div className="reading-poem">
-          <div className="reading-illustration" style={{ backgroundImage: `url("${coverUrl(poem.id)}")` }}>
+          <div className="reading-illustration" data-heading={activeVerse === -1} style={{ backgroundImage: `url("${coverUrl(poem.id)}")` }}>
             <div><h3>{poem.title}</h3><span>{poem.dynastyAuthor}</span></div>
           </div>
           <div className="reading-verses" role="group" aria-label="点诗句听朗读">
@@ -174,6 +176,7 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
         <div className="reading-hint" role="status">
           {loading
             ? retrying ? '正在重新连接真人录音…' : '正在载入朗读…'
+            : activeVerse === -1 ? `${poem.title} · ${poem.dynastyAuthor}`
             : practice !== null && !failure && (playing !== null ? '听这一句' : lastVerse ? '轮到你读了。读完再听全诗吧！' : '轮到你读了。读完点箭头。')}
         </div>
         {(failure || (slow && loading && !backup)) && <div className="reading-status" role="alert">
@@ -191,6 +194,9 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
             <a target="_blank" rel="noopener noreferrer" href={poem.readingUrl}
               onClick={() => { stop(); setResumeAt(null); }}>央广网原录音<ArrowUpRight size={14} /></a></>}
         </div>
+        {!backup && <label className="original-track"><input type="checkbox" checked={entireTrack}
+          onChange={event => { stop(); setResumeAt(null); setPractice(null); setEntireTrack(event.target.checked); }} />
+          播放完整原录音（含年级、课次和片尾）</label>}
       </div>
     </dialog>
   );

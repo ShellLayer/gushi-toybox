@@ -13,7 +13,8 @@
   const report = message => fetch('/qa-result', {method:'POST', body:JSON.stringify({message, point, probe:probe(), ua:navigator.userAgent})});
   const quiz = new URLSearchParams(location.search).get('poem') === 'shanxing';
   const garden = new URLSearchParams(location.search).get('view') === 'garden';
-  let step = garden ? 20 : quiz ? 10 : 0;
+  const playModes = new URLSearchParams(location.search).get('activity') === 'play';
+  let step = playModes ? 30 : garden ? 20 : quiz ? 10 : 0;
   async function wait(check, description) {
     const deadline = Date.now() + 55000;
     while (Date.now() < deadline) {
@@ -42,6 +43,43 @@
   }
   try {
     if (!/iPhone.*Safari\//.test(navigator.userAgent)) throw Error('Expected Mobile Safari');
+    if (playModes) {
+      const media = new Set();
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function() { media.add(this); return play.call(this); };
+      const heard = file => wait(() => [...media].some(a => a.src.endsWith('/' + file + '.mp3') &&
+        !a.muted && !a.paused && a.readyState >= 2 && a.currentTime > .15), 'Missing ' + file);
+      const pieces = () => document.querySelectorAll('.free-piece').length;
+      try {
+        await tap('诗境探索');
+        await tap('找一找大白鹅');
+        await heard('yonge_1');
+        await wait(() => document.querySelector('.explore-game[data-found="1"]'), 'First discovery');
+        await tap('返回');
+        await tap('亲子小剧场');
+        await tap('我演大白鹅');
+        await heard('actout_goose');
+        await tap('演好啦');
+        await wait(() => document.querySelector('.theater-game[data-turn="1"]'), 'Adult turn');
+        await tap('换角色');
+        await wait(() => document.querySelector('.theater-game[data-child="1"]'), 'Exchange roles');
+        await tap('返回');
+        await tap('自由贴画');
+        await tap('贴上大白鹅');
+        await wait(() => pieces() === 1, 'First sticker');
+        await tap('下一首');
+        await tap('贴上小红鲤');
+        await heard('jiangnan_between');
+        await wait(() => pieces() === 2, 'Mixed stickers');
+        await tap('收起贴纸');
+        await wait(() => pieces() === 1, 'Basket');
+        await tap('撤销');
+        await wait(() => pieces() === 2, 'Undo');
+        await report('Safari played three picture activities with native taps and spoken invitations');
+        await report('PASS');
+      } finally { HTMLMediaElement.prototype.play = play; }
+      return;
+    }
     if (garden) {
       let starts = 0, player;
       const seen = [];

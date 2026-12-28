@@ -24,6 +24,15 @@ HTMLMediaElement.prototype.play = function () {
   recordings.set(this,record);
   window.plays.push(record);
   this.playbackRate = 3;
+  const listen = () => {
+    if (recordings.get(this) !== record || record.end !== undefined) return;
+    if (record.started && !this.muted && !this.seeking && !this.paused && this.readyState >= 2) {
+      record.begin = this.currentTime;
+      return;
+    }
+    requestAnimationFrame(listen);
+  };
+  requestAnimationFrame(listen);
   this.addEventListener('playing', () => {record.started=true}, {once:true});
   return play.call(this);
 };
@@ -46,7 +55,9 @@ def fixtures():
         import {createServer} from 'vite';
         const server = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
         try {
-          const { POEM_LIST } = await server.ssrLoadModule('/src/data/poems.ts');
+          const { POEM_LIST, titleStarts, TEXTBOOK_CLIPS } = await server.ssrLoadModule('/src/data/poems.ts');
+          const { LIBRARY, recording } = await server.ssrLoadModule('/src/data/library.ts');
+          const { scenes } = await server.ssrLoadModule('/src/data/poetryPlay.ts');
           const { VOICE_MANIFEST, replyIndices } = await server.ssrLoadModule('/src/data/voiceManifest.ts');
           console.log(JSON.stringify(POEM_LIST.map(p=>{
             const verses = p.lines.flatMap(line=>line.verses.map(v=>({ ...v, key:line.voiceKey })));
@@ -56,7 +67,15 @@ def fixtures():
               if (cue!==verses[i].text.slice(0,-2)+'……') throw Error(p.title+' cue '+i);
             }
             if (replies.at(-1)!==verses.length-1) throw Error('Missing last verse');
-            return {id:p.id, title:p.title, full:p.fullVoiceKey, source:p.readingAudio, stickers:p.rewardStickers, verses, replies};
+            const start = titleStarts[p.id];
+            const lib = recording(LIBRARY.find(e=>e.gameId===p.id));
+            if (!(start>0 && start<verses[0].start) || lib.start!==start ||
+                TEXTBOOK_CLIPS.get(p.fullVoiceKey).start!==start) throw Error(p.title+' title cue');
+            const scene = scenes[p.id];
+            if (scene.stops.length!==verses.length || !scene.stops.every((s,i)=>
+                VOICE_MANIFEST['find_'+p.rewardStickers[i]]===s[2] &&
+                VOICE_MANIFEST['actout_'+p.rewardStickers[i]].includes(s[3]))) throw Error(p.title+' missing stop');
+            return {id:p.id, title:p.title, full:p.fullVoiceKey, source:p.readingAudio, stickers:p.rewardStickers, verses, replies, start, scene};
           })));
         } finally {await server.close()}
     """
@@ -108,7 +127,9 @@ async def play_poem(browser, base, poem, official):
             audio = await page.evaluate("""url=>plays.filter(p=>p.started &&
                 (p.src===url || (url.includes('.m3u8') && p.src.startsWith('blob:'))))""", poem["source"])
             assert len(audio) == len(poem["verses"]) + 1, (poem["title"], files)
-            for clip, verse in zip(audio, poem["verses"] + [poem["verses"][-1]]):
+            full = {"start": poem["start"], "end": poem["verses"][-1]["end"]}
+            for clip, verse in zip(audio, poem["verses"] + [full]):
+                assert -.12 <= clip["begin"] - verse["start"] < 1, (poem["title"], clip, verse)
                 assert abs(clip["end"] - verse["end"]) < .8, (poem["title"], clip, verse)
         else:
             actual = [f for f in files if f not in ("relay_word.mp3", "relay_next.mp3") and not f.startswith("act_")]

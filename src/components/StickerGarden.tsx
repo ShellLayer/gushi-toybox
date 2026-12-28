@@ -8,6 +8,7 @@ import type { PlacedSticker, PoemConfig, PoemId, ProgressState, StickerId } from
 import { artworkUrl } from '../utils/assetUrls';
 import { clientToSvgPoint } from '../utils/svgPoint';
 import { StickerArt, StickerPicture } from './StickerArt';
+import { PlayArt } from './play/PlayArt';
 import './StickerGarden.css';
 
 interface StickerGardenProps {
@@ -15,6 +16,7 @@ interface StickerGardenProps {
   initialPoem?: PoemId;
   onUpdatePlaced: (item: PlacedSticker, action: 'add' | 'move' | 'remove') => void;
   onStartPoem: (id: PoemId) => void;
+  onStudio: (id: PoemId) => void;
   onBackHome: () => void;
 }
 
@@ -234,9 +236,10 @@ interface PageProps {
   demo?: boolean;
   turned: boolean;
   onStart: () => void;
+  onStudio: () => void;
 }
 
-function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turned, onStart }: PageProps) {
+function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turned, onStart, onStudio }: PageProps) {
   const ids = poem.rewardStickers;
   const verses = poem.lines.flatMap(line => line.verses);
   const reading = useSyncExternalStore(voiceManager.subscribeVerse, voiceManager.getVerse);
@@ -458,6 +461,7 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
     <header className="garden-nav">
       <button type="button" className="poem-tool" aria-label={inClassroom ? '回教室' : '返回选诗'} onClick={onBack}><Home /></button>
       <h1>古诗百宝园</h1>
+      <button type="button" className="garden-studio" onClick={onStudio}><PlayArt name="studio" />自由贴画</button>
       <button type="button" className="poem-tool" aria-label={muted ? '开启声音' : '播报百宝园说明'}
         onClick={muted ? requestClassroomSound : replay} disabled={!muted && (playingAll || celebrating)}>
         {muted ? <VolumeX /> : <Volume2 />}
@@ -472,7 +476,7 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
       <div className="garden-page">
         <nav className="garden-pages" aria-label="选择诗画">
           <button type="button" aria-label="上一首诗画" disabled={!previous} onClick={previous}><ChevronLeft /></button>
-          <div><h2>{poem.title}</h2><small>{poem.dynastyAuthor}</small></div>
+          <div data-heading={playingAll && active < 0}><h2>{poem.title}</h2><small>{poem.dynastyAuthor}</small></div>
           <button type="button" aria-label="下一首诗画" disabled={!next} onClick={next}><ChevronRight /></button>
         </nav>
         {game ? <div className="garden-round-info">
@@ -534,7 +538,7 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
   </section>;
 }
 
-export function StickerGarden({ progress, initialPoem, onUpdatePlaced, onStartPoem, onBackHome }: StickerGardenProps) {
+export function StickerGarden({ progress, initialPoem, onUpdatePlaced, onStartPoem, onStudio, onBackHome }: StickerGardenProps) {
   const albums = POEM_LIST.filter(poem => poem.rewardStickers.some(id => progress.unlockedStickers.includes(id)));
   const [selected, setSelected] = useState<PoemId>(() => initialPoem
     ?? [...progress.completedPoems].reverse().find(id => albums.some(poem => poem.id === id))
@@ -551,5 +555,5 @@ export function StickerGarden({ progress, initialPoem, onUpdatePlaced, onStartPo
     previous={page > 0 ? () => turnPage(albums[page - 1].id) : undefined}
     next={page >= 0 && page < albums.length - 1 ? () => turnPage(albums[page + 1].id) : undefined}
     onUpdate={page < 0 ? item => setSamples(old => old.map(p => p.instanceId === item.instanceId ? item : p)) : onUpdatePlaced}
-    onBack={onBackHome} onStart={() => onStartPoem(poem.id)} />;
+    onBack={onBackHome} onStudio={() => onStudio(poem.id)} onStart={() => onStartPoem(poem.id)} />;
 }

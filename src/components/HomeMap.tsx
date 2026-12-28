@@ -7,7 +7,8 @@ import { ArrowUpRight, BookOpen, Check, ChevronRight, Flower2, Headphones, LockK
 import { POEM_LIST, STICKER_LIST } from '../data/poems';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
-import type { PoemConfig, PoemId, ProgressState } from '../types';
+import type { PlayMode, PoemConfig, PoemId, ProgressState } from '../types';
+import { PlayArt } from './play/PlayArt';
 import './HomeMap.css';
 
 type Grade = PoemConfig['grade'];
@@ -18,13 +19,14 @@ interface HomeMapProps {
   progress: ProgressState;
   onSelectPoem: (poemId: PoemId) => void;
   onRelay: (poemId: PoemId) => void;
+  onPlay: (mode: PlayMode, id: PoemId) => void;
   onOpenGarden: () => void;
   onOpenLibrary: () => void;
   onOpenParentGate: () => void;
 }
 
 export const HomeMap: React.FC<HomeMapProps> = ({
-  grade, onSelectGrade, progress, onSelectPoem, onRelay, onOpenGarden, onOpenLibrary, onOpenParentGate,
+  grade, onSelectGrade, progress, onSelectPoem, onRelay, onPlay, onOpenGarden, onOpenLibrary, onOpenParentGate,
 }) => {
   const [listening, setListening] = useState<{ poemId: PoemId; autoplay: boolean } | null>(null);
   React.useEffect(() => {
@@ -72,6 +74,11 @@ export const HomeMap: React.FC<HomeMapProps> = ({
           </div>
         </div>
       </section>
+      <nav className="play-entries" aria-label="一起玩">
+        <button type="button" onClick={() => onPlay('explore', poems[0].id)}><PlayArt name="explore" />诗境探索</button>
+        <button type="button" aria-label="亲子小剧场" onClick={() => onPlay('theater', poems[0].id)}><PlayArt name="theater" />亲子小剧场</button>
+        <button type="button" onClick={() => onPlay('studio', poems[0].id)}><PlayArt name="studio" />自由贴画</button>
+      </nav>
       <section className="library-shelf" aria-label="按年级选诗">
         <div className="library-shelf-heading">
           <h2>选一首诗</h2>

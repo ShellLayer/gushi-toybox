@@ -304,7 +304,8 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
     <button type="button" className="rec-list-back" onClick={onList}><List size={17}/>返回本册目录</button>
     <div className="rec-art" style={{ backgroundImage: `url("${game ? coverUrl(game.id) : artworkUrl('home')}")` }} aria-hidden="true"/>
     <p className="rec-location">{item.kind} · {item.location}</p>
-    <h2>{item.title}</h2>
+    <h2 data-heading={!!game && playing === 'full' && activeVerse === -1}>{item.title}</h2>
+    {game && <small className="rec-author">{game.dynastyAuthor}</small>}
     {item.scope && revealed === null && <p className="rec-scope">{item.scope}</p>}
     {item.editionNote && <p className="rec-source-type">{item.editionNote}</p>}
     <div className="rec-actions rec-playback">

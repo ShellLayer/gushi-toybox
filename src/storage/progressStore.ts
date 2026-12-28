@@ -1,4 +1,4 @@
-import type { EyeCareSettings, PlacedSticker, PoemId, ProgressState, StickerId } from '../types';
+import type { EyeCareSettings, FreeBoard, PlacedSticker, PoemId, ProgressState, StickerId } from '../types';
 import { POEMS, STICKERS } from '../data/poems';
 
 const STORAGE_KEY = 'gushi_toybox_v1';
@@ -9,6 +9,7 @@ const DEFAULT_PROGRESS: ProgressState = {
   completedPoems: [],
   unlockedStickers: [],
   placedStickers: [],
+  freeBoard: { paper: 'jiangnan', pieces: [], revision: '' },
   flowerCount: 0,
   practisedReadings: [],
   settings: {
@@ -21,6 +22,24 @@ const DEFAULT_PROGRESS: ProgressState = {
 function defaultPlacement(stickerId: StickerId, instanceId: string): PlacedSticker {
   const { defaultX: x, defaultY: y } = STICKERS[stickerId];
   return { instanceId, stickerId, x, y, scale: 1 };
+}
+
+// The free canvas borrows all motifs without granting ownership of the corresponding poems.
+export const BOARD_LIMIT = 126;
+function restoreBoard(saved?: FreeBoard): FreeBoard {
+  if (!saved || !Array.isArray(saved.pieces)) return structuredClone(DEFAULT_PROGRESS.freeBoard);
+  const ids = new Set<string>();
+  return {
+    paper: typeof saved.paper === 'string' && Object.hasOwn(POEMS, saved.paper) ? saved.paper : 'jiangnan',
+    revision: typeof saved.revision === 'string' ? saved.revision : '',
+    pieces: saved.pieces.filter(item => {
+      if (!item || typeof item.instanceId !== 'string' || !item.instanceId || ids.has(item.instanceId)
+        || typeof item.stickerId !== 'string' || !Object.hasOwn(STICKERS, item.stickerId)
+        || !Number.isFinite(item.x) || !Number.isFinite(item.y)) return false;
+      ids.add(item.instanceId);
+      return true;
+    }).slice(0, BOARD_LIMIT),
+  };
 }
 
 function restoreAlbum(saved: Partial<ProgressState>) {
@@ -52,6 +71,7 @@ export function loadProgress(): ProgressState {
     return {
       completedPoems: Array.isArray(parsed.completedPoems) ? parsed.completedPoems : [],
       ...restoreAlbum(parsed),
+      freeBoard: restoreBoard(parsed.freeBoard),
       flowerCount: typeof parsed.flowerCount === 'number' ? parsed.flowerCount : 0,
       practisedReadings: Array.isArray(parsed.practisedReadings)
         ? parsed.practisedReadings.filter((id): id is string => typeof id === 'string') : [],
@@ -186,6 +206,6 @@ export function updatePlacedStickers(
 }
 
 export function resetProgress(prev: ProgressState, scope: 'stickers' | 'all'): ProgressState {
-  if (scope === 'stickers') return { ...prev, unlockedStickers: [], placedStickers: [] };
+  if (scope === 'stickers') return { ...prev, unlockedStickers: [], placedStickers: [], freeBoard: structuredClone(DEFAULT_PROGRESS.freeBoard) };
   return { ...structuredClone(DEFAULT_PROGRESS), settings: { ...prev.settings } };
 }

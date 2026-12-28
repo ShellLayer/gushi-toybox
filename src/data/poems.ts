@@ -178,6 +178,15 @@ export const POEMS: Record<PoemId, PoemConfig> = {
 
 export const POEM_LIST: PoemConfig[] = Object.values(POEMS);
 
+// Start in the breath before the title, after the grade / lesson announcement.
+// These positions apply only to the CNR streams. The first line and the title have different cues.
+export const titleStarts = {
+  yonge: 7.50, jiangnan: 5.28, chunxiao: 6.18, jingyesi: 5.88, xiaochi: 7.91,
+  dengquelou: 8.14, yongliu: 6.78, shanxing: 5.55, wangtianmenshan: 5.10,
+  jueju: 5.84, huichong: 5.02, mujiangyin: 7.35, tixilinbi: 7.04,
+  sishitianyuan: 7.10, suxinshi: 7.27,
+} satisfies Record<PoemId, number>;
+
 export const VOICE_ENTRIES = POEM_LIST.flatMap((poem) =>
   [...poem.lines.map((line) => line.voiceKey), poem.fullVoiceKey].map((key) => ({
     key, text: VOICE_MANIFEST[key], group: `《${poem.title}》`,
@@ -200,9 +209,9 @@ export function verseAtTime(starts: readonly number[], seconds: number): number 
 
 export const TEXTBOOK_CLIPS = new Map<VoiceKey, PoemReading>();
 for (const poem of POEM_LIST) {
-  const add = (key: VoiceKey, verses: TimedVerse[], firstVerse: number) =>
+  const add = (key: VoiceKey, verses: TimedVerse[], firstVerse: number, start = verses[0].start) =>
     TEXTBOOK_CLIPS.set(key, {
-      url: poem.readingAudio, start: verses[0].start, end: verses[verses.length - 1].end,
+      url: poem.readingAudio, start, end: verses[verses.length - 1].end,
       poemId: poem.id, verses, firstVerse,
     });
   let firstVerse = 0;
@@ -210,5 +219,5 @@ for (const poem of POEM_LIST) {
     add(voiceKey, verses, firstVerse);
     firstVerse += verses.length;
   }
-  add(poem.fullVoiceKey, poem.lines.flatMap(line => line.verses), 0);
+  add(poem.fullVoiceKey, poem.lines.flatMap(line => line.verses), 0, titleStarts[poem.id]);
 }

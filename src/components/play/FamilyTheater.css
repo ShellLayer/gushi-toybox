@@ -1,0 +1,103 @@
+.theater-game { height: 100%; display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(240px,1fr); }
+.theater-stage {
+  position: relative; isolation: isolate; background-position: center; background-size: cover;
+  container-type: size; overflow: hidden; display: flex; align-items: flex-end; justify-content: center;
+}
+.theater-stage::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#4733245e,#fff3d55c 44%,#64301857); z-index: -2; }
+.theater-valance { position: absolute; inset: 0; pointer-events: none; z-index: -1; border-block: 7px solid #73432e;
+  box-shadow: inset 0 -14px #995135, inset 0 -16px #dfa857, inset 0 -28px #72412c; }
+.theater-valance::before, .theater-valance::after {
+  content: ''; position: absolute; top: 0; width: 39%; height: min(35%, 22cqw);
+  background: repeating-linear-gradient(120deg,#802e22, #be5438 7%,#8f301d 10%,#7f301e 12%);
+  border-bottom: 5px double #f2bb67; border-radius: 0 0 100% 0; box-shadow: 0 3px 6px #431c0d50;
+}
+.theater-valance::before { left: -6%; }
+.theater-valance::after { right: -6%; transform: scaleX(-1); }
+.theater-marquee {
+  position: absolute; top: max(6px,3cqh); max-width: 89%; padding: .34em 1.12em; border-radius: 24px 5px;
+  color: #fff0b4; border: 3px double #ddb675; background: #58321e; z-index: 2;
+  font: 700 clamp(17px,min(5.9cqh,5.8cqw),36px)/1.15 var(--brush); letter-spacing: .06em;
+  text-align: center; text-wrap: balance; box-shadow: 0 4px 5px #65392345;
+}
+.puppets { display: flex; justify-content: center; align-items: end; gap: 3cqw; width: 100%; height: 81%; padding-bottom: min(6%,7cqh); }
+.puppets .puppet {
+  position: relative; width: 45%; height: 100%; padding: 0; touch-action: none;
+  border: none; background: none; isolation: isolate; --size: min(40cqw,47cqh);
+}
+.puppet-rod {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%;
+  pointer-events: none; gap: min(4cqw,4cqh); transform-origin: center 105%; transition: transform .29s ease-out;
+}
+.puppets .puppet[data-held] { z-index: 1; cursor: grabbing; }
+.puppet-pole { width: clamp(7px,1.65cqw,18px); position: absolute; top: 38%; bottom: -45%; z-index: -1;
+  background: linear-gradient(90deg,#774622,#daaf6d 36%,#c7945a 66%,#865529); border-radius: 20px; }
+.puppet-face {
+  width: var(--size); aspect-ratio: 1; position: relative; display: grid; place-items: center;
+  background: radial-gradient(#fffdef 60%,#ffe7b5 100%); border: 4px double #bd8841; border-radius: 50%;
+  box-shadow: 0 0 0 3px #ffedc3,0 6px 13px 3px #56362255;
+}
+.puppet-face svg:first-child { display: block; width: 97%; height: auto; pointer-events: none; }
+.puppet-face [data-prop] { width: 96%; aspect-ratio: 1; border-radius: 50%; background: url('/art/puppet-atlas.webp') no-repeat; background-size: 300% 200%; }
+.puppet-face [data-prop="小鱼"] { background-position: 50% 0; }
+.puppet-face [data-prop="春风"] { background-position: 100% 0; }
+.puppet-face [data-prop="小蝴蝶"] { background-position: 0 100%; }
+.puppet-face [data-prop="黄蝴蝶"] { background-position: 50% 100%; }
+.puppet-face [data-prop="小荷叶"] { background-position: 100% 100%; }
+.puppet-name {
+  color: #fffaed; padding: .27em .72em; border: 2px solid #eac68d; border-radius: 22px; background: #245441;
+  font: 700 clamp(17px,min(5.2cqh,6cqw),32px)/1.12 var(--brush); box-shadow: 0 2px 4px #57311c66;
+}
+.puppet-face .play-art { position: absolute; width: 52%; bottom: -11%; left: -9%; filter: drop-shadow(0 0 2px #fff8c5); }
+.puppet[data-side="1"] .play-art { left: auto; right: -9%; }
+.puppet[data-owner="小朋友"] .puppet-name, .puppet[data-side="0"]:not([data-owner]) .puppet-name { background: #a2452a; }
+.puppet[data-active=true] .puppet-face { box-shadow: 0 0 0 5px #ffdf70,0 0 28px 11px #fff78b,0 5px 6px #6a371d7a; }
+.theater-game[data-casting=false][data-finished=false] .puppet[data-active=false] .puppet-rod { transform: translateY(8%); }
+.theater-game[data-casting=false][data-finished=false] .puppet[data-active=false] .puppet-face { filter: saturate(.58) brightness(.87); }
+.puppet-hand { position: absolute; bottom: -5%; right: -6%; color: #8f4824; width: 32%; height: 32%; fill: #fffae5;
+  filter: drop-shadow(0 1px 3px #5b321b4a); animation: puppet-tap 1.8s ease-in-out infinite; }
+.puppet[data-side="1"] .puppet-hand { left: -6%; right: auto; }
+.puppet-hand[data-hint=true] { width: 39%; height: 39%; }
+@keyframes puppet-tap { 50% { transform: translateY(-23%); } }
+@keyframes puppet-bow { 0%,100% { transform: rotate(0); } 32% { transform: rotate(4deg); } 70% { transform: rotate(-3deg); } }
+.theater-game[data-ready=false] .puppet[data-active=true] .puppet-rod { animation: puppet-bow 2.4s ease-in-out infinite; }
+.puppet[data-held] .puppet-rod {
+  animation: none !important; transition: none; transform: translateY(var(--lift)) rotate(var(--tilt)) !important;
+}
+.theater-book { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(11px,3cqh,28px); min-height: 0; min-width: 0; padding: 1.2cqw; }
+.theater-book .play-art { width: min(82%,31cqh); }
+.theater-book h2 { margin: 0; color: var(--red); font: 700 clamp(23px,2.8cqw,38px)/1.4 var(--brush); }
+.theater-book p { margin: 0; font: 600 clamp(18px,2cqw,28px)/1.5 var(--brush); text-wrap: balance; }
+.theater-book .play-solid { width: min(95%,300px); min-height: 54px; font-size: clamp(18px,2.1cqw,26px); }
+.theater-steps, .theater-tools { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; }
+.theater-steps i { width: clamp(16px,1.9cqw,26px); aspect-ratio: 1; border: 1px solid #aa9364; border-radius: 50%; display: grid; place-items: center; }
+.theater-steps [data-now=true] { background: #a34f30; border-color: #883d20; }
+.theater-steps [data-done=true] { background: var(--ink); border-color: var(--ink); color: white; }
+.theater-cue { display: grid; gap: 12px; }
+.theater-cue h2[aria-current] { background: #f5deb6; border-radius: 6px; }
+.theater-tools button { flex: 1; padding-inline: 4px; max-width: 180px; }
+@media (orientation: portrait) {
+  .theater-game { grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr) auto; }
+  .theater-book { padding: 15px 5cqw 23px; gap: 1.6cqh; }
+  .theater-book .play-art { width: min(26cqw,11cqh); }
+  .theater-book h2 { font-size: clamp(22px,6.5cqw,36px); }
+  .theater-book p { font-size: clamp(18px,4.7cqw,26px); }
+  .theater-cue { gap: 5px; }
+}
+@container (max-height: 450px) and (orientation: landscape) {
+  .theater-book { padding: 4px 6px 6px; gap: 7px; }
+  .theater-book .play-art { width: min(76px,18cqh); }
+  .theater-book h2 { font-size: 20px; }
+  .theater-book p { font-size: 16px; line-height: 1.25; }
+  .theater-cue { gap: 3px; }
+  .theater-book .play-solid { min-height: 43px; font-size: 16px; }
+  .theater-tools button { font-size: 14px; min-height: 41px; }
+}
+@container (max-height: 645px) and (orientation: portrait), (orientation: portrait) and (aspect-ratio > .7) {
+  .theater-book { gap: 7px; padding: 9px 8px 10px; }
+  .theater-book > .play-art { display: none; }
+  .theater-book .play-solid { min-height: 44px; }
+  .theater-book h2 { font-size: 20px; }
+  .theater-book p { font-size: 16px; line-height: 1.3; }
+  .theater-cue { gap: 3px; }
+}

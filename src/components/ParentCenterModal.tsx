@@ -250,8 +250,8 @@ export const ParentCenterModal: React.FC<ParentCenterModalProps> = ({
                 <button type="button" className="progress-reset" onClick={() => setConfirmReset('all')}>
                   <Trash2 size={16}/>清空全部学习进度</button>
               </> : <div className="progress-reset-confirm">
-                <p>{confirmReset === 'stickers' ? '将清空已解锁和摆放的贴纸。'
-                  : '将清空已完成的古诗、小红花、贴纸和所有诵读练习标记。'}</p>
+                <p>{confirmReset === 'stickers' ? '将清空收藏的贴纸和自由贴画。'
+                  : '将清空已完成的古诗、小红花、贴纸、自由贴画和所有诵读练习标记。'}</p>
                 <button type="button" className="progress-reset" onClick={() => setConfirmReset(null)}>取消</button>
                 <button type="button" className="progress-reset" onClick={() => {
                   onResetProgress(confirmReset);

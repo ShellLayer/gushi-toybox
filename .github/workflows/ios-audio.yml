@@ -6,7 +6,7 @@ on:
       runner:
         description: Apple runner for the iPhone Simulator
         type: choice
-        default: macos-15-intel
+        default: macos-15
         options: [macos-15-intel, macos-26, macos-15]
   push:
     branches: ['codex/**']
@@ -18,6 +18,8 @@ on:
       - 'src/audio/**'
       - 'src/storage/**'
       - 'src/components/RecitationLibrary.tsx'
+      - 'src/components/play/**'
+      - 'src/data/poetryPlay.ts'
       - 'src/components/scenes/VerseQuiz.tsx'
       - 'src/data/verseQuestions.ts'
       - 'public/audio/quiz_*.mp3'
@@ -31,7 +33,7 @@ concurrency:
 
 jobs:
   safari:
-    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,5 +66,5 @@ jobs:
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
       - run: npm ci && npm run build
-      - name: Check local recordings and spoken quizzes in Mobile Safari
+      - name: Check recordings, quizzes and picture play in Mobile Safari
         run: python3 scripts/test_ios_audio.py

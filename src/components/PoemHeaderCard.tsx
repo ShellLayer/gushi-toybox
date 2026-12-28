@@ -26,13 +26,14 @@ export function PoemVerses({ poem, waitingVerse = -1 }: { poem: PoemConfig; wait
 }
 
 export function PoemHeaderCard({ poem, step, usingBackup, onBackHome, onReplayAudio }: PoemHeaderCardProps) {
+  const reading = useSyncExternalStore(voiceManager.subscribeVerse, voiceManager.getVerse);
   const waitingVerse = step < poem.lines.length
     ? poem.lines.slice(0, step).reduce((total, line) => total + line.verses.length, 0) : -1;
   return (
     <header className="poem-header">
       <button className="poem-tool" type="button" aria-label={inClassroom ? '回教室' : '返回选诗'} onClick={onBackHome}><Home /></button>
       <div className="poem-scroll">
-        <div className="poem-byline"><strong>{poem.title}</strong>
+        <div className="poem-byline" data-heading={reading?.poemId === poem.id && reading.index === -1}><strong>{poem.title}</strong>
           <small>{poem.dynastyAuthor}{usingBackup && <span role="status"> · 备用朗读</span>}</small>
         </div>
         <PoemVerses poem={poem} waitingVerse={waitingVerse} />

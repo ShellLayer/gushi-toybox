@@ -1,0 +1,64 @@
+/* Six transparent illustrations share a single small request. Align the painted gutters. */
+.play-art {
+  display: inline-block; flex: none; width: 1em; aspect-ratio: 1;
+  background-image: url('/art/play-atlas.webp'); background-repeat: no-repeat; background-size: 307.2% 204.8%;
+  pointer-events: none;
+}
+.play-art[data-art="explore"] { background-position: 0 0; background-size: 318% 212%; }
+.play-art[data-art="theater"] { background-position: 46.5% 0; }
+.play-art[data-art="studio"] { background-position: right 0; }
+.play-art[data-art="child"] { background-position: 0 100%; background-size: 300% 200%; }
+.play-art[data-art="adult"] { background-position: 47% 100%; background-size: 292% 194.67%; }
+.play-art[data-art="lamp"] { background-position: right bottom; background-size: 292% 194.67%; }
+
+.library-home .play-entries {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); flex: none;
+  padding: 1.25cqh 4.4cqw; gap: 1.35cqw; background: #f6efdc; border-top: 1px solid #c4b693;
+}
+.library-home .play-entries button, .garden-nav .garden-studio {
+  display: inline-flex; gap: .6em; align-items: center; justify-content: center;
+  padding: .2em .4em; min-width: 0; min-height: 48px; background: #eff6e8;
+  border: 1px solid #abbd9b; border-radius: 12px;
+  color: #215544; font: bold clamp(16px,2cqw,25px)/1.25 var(--serif);
+}
+.play-entries button .play-art { width: clamp(43px,8.4cqh,84px); }
+.library-home .play-entries button:nth-child(2) { background: #fff0df; border-color: #dbb89a; color: #91402b; }
+.library-home .play-entries button:nth-child(3), .garden-nav .garden-studio {
+  background: #fff8df; border-color: #d6b878; color: #744416;
+}
+.library-home .play-entries button:active, .garden-nav .garden-studio:active { background: #f5dfbc; }
+.garden-nav .garden-studio { min-height: 43px; font-size: clamp(15px,1.7cqw,22px); gap: 5px; }
+.garden-studio .play-art { width: 2.1em; }
+.shelf-wait { padding: 24px; color: #284b3f; text-align: center; }
+.garden-pages [data-heading=true], .relay-top [data-heading=true] h1,
+.reading-illustration[data-heading=true] h3, .poem-byline[data-heading=true] strong,
+.rec-detail h2[data-heading=true], .rec-detail h2[data-heading=true] + .rec-author { color: #9c3f22; }
+.rec-detail .rec-author { color: #625539; display: block; margin: 0 0 .65em; font-size: 15px; }
+.reading-sheet .original-track {
+  display: flex; align-items: center; gap: 5px; min-height: 36px; font-size: 13px; color: #514733; cursor: pointer;
+}
+.original-track input { width: 18px; height: 18px; accent-color: #235042; margin: 0; }
+@media (orientation: portrait) {
+  .library-home .play-entries { padding-block: 9px; gap: 7px; }
+  .library-home .play-entries button { flex-direction: column; padding: 5px 1px 7px; gap: 3px; font-size: clamp(15px,4cqw,22px); }
+  .play-entries button .play-art { width: clamp(50px,15cqw,86px); }
+}
+@media (max-width: 400px) {
+  .garden-nav { padding-inline: 7px; }
+  .garden-nav h1 { font-size: 16px; letter-spacing: 0; }
+  .garden-nav .garden-studio { gap: 2px; padding-inline: 4px; }
+}
+@media (orientation: landscape) and (max-height: 600px), (orientation: landscape) and (max-width: 980px) {
+  .stage-frame:has(.library-home) { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 8px; }
+  .library-home { overflow-y: auto; touch-action: pan-y; }
+  .library-home * { touch-action: pan-y; }
+  .library-home .library-cover { min-height: 184px; }
+  .library-home .library-title-block { max-width: 89%; }
+  .library-home .home-adventure { display: none; }
+  .library-home .play-entries { padding: 4px 2cqw; }
+  .library-home .play-entries button { min-height: 46px; font-size: 16px; gap: .35em; padding: 1px; }
+  .play-entries button .play-art { width: 42px; }
+  .tutu-classroom .library-home .library-cover { min-height: 52px; }
+  .tutu-classroom .library-home .library-title-block { max-width: none; }
+  .garden-nav .garden-studio { min-height: 40px; font-size: 15px; }
+}

@@ -1,7 +1,7 @@
 import { library12 } from './library12';
 import { library3 } from './library3';
 import { library4 } from './library4';
-import { POEMS } from './poems';
+import { POEMS, TEXTBOOK_CLIPS } from './poems';
 import { entryKey, type LibraryEntry } from './libraryTypes';
 import { voiceClipUrl } from '../utils/assetUrls';
 
@@ -26,8 +26,8 @@ export function auxiliaryReading(entry: LibraryEntry) {
 export function recording(entry: LibraryEntry) {
   const game = entry.gameId && POEMS[entry.gameId];
   if (game) {
-    const verses = game.lines.flatMap(line => line.verses);
-    return { url: game.readingAudio, start: verses[0].start, end: verses[verses.length - 1].end, type: 'official' as const };
+    const { url, start, end } = TEXTBOOK_CLIPS.get(game.fullVoiceKey)!;
+    return { url, start, end, type: 'official' as const };
   }
   if (entry.audioSrc) return { url: entry.audioSrc, start: 0, end: Infinity,
     type: entry.readingProvider ? 'supplement' as const : 'official' as const };

@@ -159,7 +159,7 @@ function RelayPoem({ poem, usingBackup, onSelect, onPlay, onBack, level, setLeve
       <button type="button" className="relay-icon" aria-label="返回选诗" onClick={onBack}><ArrowLeft /></button>
       <nav aria-label="切换古诗">
         <button type="button" className="relay-icon" aria-label="上一首" onClick={() => stepPoem(-1)}><ChevronLeft /></button>
-        <div><h1>{poem.title}</h1><small>{poem.dynastyAuthor}{usingBackup && ' · 备用朗读'}</small></div>
+        <div data-heading={phase === 'full' && current < 0}><h1>{poem.title}</h1><small>{poem.dynastyAuthor}{usingBackup && ' · 备用朗读'}</small></div>
         <button type="button" className="relay-icon" aria-label="下一首" onClick={() => stepPoem(1)}><ChevronRight /></button>
       </nav>
       <button type="button" className="relay-icon" style={{ visibility: finalRound && phase === 'next' ? 'hidden' : 'visible' }}

@@ -243,8 +243,12 @@
        (orientation: portrait) and (max-height: 720px) {
   .tutu-classroom .garden-nav { height: 49px; padding: 2px 8px; }
   .tutu-classroom .garden-nav h1 { display: none; }
+  .tutu-classroom .garden-nav .garden-studio {
+    position: absolute; left: 54px; width: 44px; height: 43px; padding: 1px; font-size: 0;
+  }
+  .tutu-classroom .garden-nav .garden-studio .play-art { width: 38px; }
   .tutu-classroom .garden-pages {
-    position: absolute; inset: 0 56px auto; width: auto; height: 48px;
+    position: absolute; inset: 0 56px auto 101px; width: auto; height: 48px;
     gap: 3px; z-index: 2;
   }
   .tutu-classroom .garden-pages button { width: 44px; min-height: 44px; }

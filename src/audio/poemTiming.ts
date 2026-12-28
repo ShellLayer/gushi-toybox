@@ -12,7 +12,9 @@ export function verseInRecording(key: VoiceKey, source: 'official' | 'bundled' |
   if (source === 'own') {
     // Imported tracks have no verse marks. Fit the reader's known cadence to the duration of this take.
     if (!Number.isFinite(duration) || duration <= 0) return 0;
-    now = clip.start + now / duration * (clip.end - clip.start);
+    // A family's recording never includes the broadcaster's prelude. Keep the same timing estimate.
+    const start = clip.verses[0].start;
+    now = start + now / duration * (clip.end - start);
   }
   return verseAtTime(clip.verses.map(verse => verse.start), now);
 }

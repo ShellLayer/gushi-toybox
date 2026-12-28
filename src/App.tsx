@@ -16,10 +16,9 @@ import {
   updateEyeCareSettings,
   updatePlacedStickers,
 } from './storage/progressStore';
-import type { AppScreen, EyeCareSettings, PlacedSticker, PoemConfig, PoemId, PoemSceneProps, ProgressState, StickerId } from './types';
+import type { AppScreen, EyeCareSettings, PlacedSticker, PlayMode, PoemConfig, PoemId, PoemSceneProps, ProgressState, StickerId } from './types';
 import { navigate, readGrade, readScreen } from './navigation';
 import { HomeMap } from './components/HomeMap';
-import { RecitationLibrary } from './components/RecitationLibrary';
 import { MagicMicStage } from './components/MagicMicStage';
 import { ParentCenterModal } from './components/ParentCenterModal';
 import { ParentalGateModal } from './components/ParentalGateModal';
@@ -33,6 +32,12 @@ import { JiangNanScene } from './components/scenes/JiangNanScene';
 import { YongEScene } from './components/scenes/YongEScene';
 
 import { IllustratedPoemScene } from './components/scenes/IllustratedPoemScene';
+import { PoetryPlay } from './components/play/PoetryPlay';
+
+// Keep the 135-entry textbook catalogue out of the classroom's initial poetry download.
+const RecitationLibrary = React.lazy(async () => ({
+  default: (await import('./components/RecitationLibrary')).RecitationLibrary,
+}));
 
 const classicScenes: Partial<Record<PoemId, React.ComponentType<PoemSceneProps>>> = {
   yonge: YongEScene,
@@ -50,6 +55,7 @@ export const App: React.FC = () => {
   const grade = readGrade();
   const rewardRequest = useRef<symbol | null>(null);
   const gardenPoem = useRef<PoemId | undefined>(undefined);
+  const fromGarden = useRef(false);
   const [poemStep, setPoemStep] = useState(0);
   const [replaySignal, setReplaySignal] = useState(0);
 
@@ -182,11 +188,14 @@ export const App: React.FC = () => {
     navigate({ poem: poemId, ...(inClassroom && { grade: String(POEMS[poemId].grade) }) });
   };
 
-  const startRelay = (poemId: PoemId) => {
+  const openPlay = (view: PlayMode | 'relay', poemId: PoemId) => {
     soundEngine.unlockAudio();
-    navigate({ view: 'relay', poem: poemId, grade: String(POEMS[poemId].grade), term: null, entry: null },
-      screen.kind === 'home' ? 'push' : 'replace');
+    if (screen.kind !== 'studio') fromGarden.current = screen.kind === 'garden';
+    if (screen.kind === 'garden') gardenPoem.current = poemId;
+    navigate({ view, poem: poemId, grade: String(POEMS[poemId].grade), term: null, entry: null },
+      screen.kind === 'home' || screen.kind === 'garden' ? 'push' : 'replace');
   };
+  const startRelay = (id: PoemId) => openPlay('relay', id);
 
   const selectGrade = (next: PoemConfig['grade']) => {
     navigate({ grade: String(next), entry: null }, 'replace');
@@ -197,7 +206,7 @@ export const App: React.FC = () => {
   };
 
   const goHome = () => {
-    const shelf = screen.kind === 'relay' ? { grade: String(POEMS[screen.poemId].grade) } : {};
+    const shelf = 'poemId' in screen ? { grade: String(POEMS[screen.poemId].grade) } : {};
     navigate({ view: null, term: null, entry: null, poem: null, ...shelf }, 'up');
   };
 
@@ -255,6 +264,7 @@ export const App: React.FC = () => {
   const ClassicScene = screen.kind === 'poem' ? classicScenes[screen.poemId] : undefined;
   const waiting = readingNotice === 'loading' || readingNotice === 'retrying';
   const usingBackup = !!readingNotice && !waiting;
+  const inPlay = screen.kind === 'explore' || screen.kind === 'theater' || screen.kind === 'studio';
 
   if (!entered) return null;
 
@@ -267,7 +277,7 @@ export const App: React.FC = () => {
     >
       <div className="stage-frame">
         {!sleepGuardOpen && <>
-        {readingNotice && ((screen.kind !== 'poem' && screen.kind !== 'relay') || waiting) && <div className="reading-notice" role="status">
+        {readingNotice && ((!inPlay && screen.kind !== 'poem' && screen.kind !== 'relay') || waiting) && <div className="reading-notice" role="status">
           {readingNotice === 'loading' ? '正在加载真人朗读…' : readingNotice === 'retrying' ? '正在重连真人录音…'
             : readingNotice === 'backup' ? '正在使用备用朗读' : readingFailureMessage(readingNotice) + '。已切换到备用朗读。'}
           {waiting && <button type="button" onClick={() => voiceManager.useBackupNow()}>
@@ -280,6 +290,7 @@ export const App: React.FC = () => {
             onSelectGrade={selectGrade}
             progress={progress}
             onSelectPoem={handleEnterPoem}
+            onPlay={openPlay}
             onRelay={startRelay}
             onOpenLibrary={openLibrary}
             onOpenGarden={() => { gardenPoem.current = undefined; navigate({ view: 'garden' }); }}
@@ -292,13 +303,21 @@ export const App: React.FC = () => {
             onBack={goHome} onPlay={() => navigate({ view: null, poem: screen.poemId }, 'replace')} />
         )}
 
+        {inPlay &&
+          <PoetryPlay key={screen.kind === 'studio' ? 'studio' : screen.kind + screen.poemId}
+            mode={screen.kind} poem={POEMS[screen.poemId]} board={progress.freeBoard} usingBackup={usingBackup}
+            onPlay={openPlay} onBack={screen.kind === 'studio' && fromGarden.current
+              ? () => navigate({ view: 'garden', poem: null }, 'up') : goHome} />}
+
         {screen.kind === 'library' && (
+          <React.Suspense fallback={<div className="shelf-wait" role="status">正在翻开课本…</div>}>
           <RecitationLibrary grade={grade} onHome={goHome} onGame={handleEnterPoem}
             practised={progress.practisedReadings} onPractise={(id, marked) => void changeProgress(prev => {
               const marks = new Set(prev.practisedReadings);
               if (marked) marks.add(id); else marks.delete(id);
               return { ...prev, practisedReadings: [...marks] };
             })} />
+          </React.Suspense>
         )}
 
         {screen.kind === 'poem' && (
@@ -360,6 +379,7 @@ export const App: React.FC = () => {
           <StickerGarden
             progress={progress}
             initialPoem={gardenPoem.current}
+            onStudio={id => openPlay('studio', id)}
             onStartPoem={handleEnterPoem}
             onUpdatePlaced={handleUpdatePlaced}
             onBackHome={handleBackHome}

@@ -70,6 +70,12 @@ export interface PlacedSticker {
   scale: number;
 }
 
+export interface FreeBoard {
+  paper: PoemId;
+  pieces: PlacedSticker[];
+  revision: string;
+}
+
 export interface EyeCareSettings {
   limitMinutes: number; // 0 means unlimited
   bgmEnabled: boolean;
@@ -80,6 +86,7 @@ export interface ProgressState {
   completedPoems: PoemId[];
   unlockedStickers: StickerId[];
   placedStickers: PlacedSticker[];
+  freeBoard: FreeBoard;
   flowerCount: number;
   practisedReadings: string[];
   settings: EyeCareSettings;
@@ -92,10 +99,13 @@ export interface PoemSceneProps {
   replaySignal: number;
 }
 
+export type PlayMode = 'explore' | 'theater' | 'studio';
+
 export type AppScreen =
   | { kind: 'home' }
   | { kind: 'library' }
   | { kind: 'relay'; poemId: PoemId }
+  | { kind: PlayMode; poemId: PoemId }
   | { kind: 'poem'; poemId: PoemId }
   | { kind: 'mic'; poemId: PoemId }
   | { kind: 'reward'; poemId: PoemId; newlyUnlocked: StickerId[] }
