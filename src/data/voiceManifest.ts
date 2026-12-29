@@ -99,7 +99,6 @@ const scripts = {
   garden_find: '听一句诗，选一张画。',
   garden_complete: '贴纸都亮啦！一起来听整首诗吧。',
   garden_arrange: '想多贴一张，点加号。想收好它，点减号。',
-  garden_empty: '百宝园等着你的第一张画呢。点中间的按钮，一起去找大白鹅吧！',
   sleep_guard: '大白鹅盖好小被子了。让眼睛也休息一下，看看窗外远处的风景吧。',
 
   // 《咏鹅》
