@@ -4,6 +4,14 @@
 
 面向小学一至四年级的有声互动绘本。孩子在水墨画里找景物、做动作，听与画面对应的诗句，随后跟读全诗并领取贴纸。首页按年级选诗。教材版次、页码和配音来源见[教材与配音](./教材与配音.md)。
 
+## 电脑上一起玩
+
+兔兔还不认识字时，先让她在放大镜、大小兔子、蝴蝶三张图里挑一张。打开「听引导」会说明每幅图能做什么。进游戏后点顶部的诗名可以看封面换诗。
+
+- **放大镜**跟着鼠标移动，照亮并放大画中的细节。找到景物再点一下。小灯笼能指路，右侧对应的图也可以点。
+- **大小兔子**分别表示大人和孩子。孩子拖动木偶时，大人可以帮忙按空格进入下一句。听到提示后再按，按住空格不会连续跳过。
+- **蝴蝶**打开自由贴画。点右边一张贴纸，就会放到画上。把鼠标移到想放的地方，看到半透明的预览后再点一下，贴纸就会移过去。也可以按住鼠标拖动。画布下方的五张封面可以直接换一组贴纸，箭头可以翻到更多封面。按 Ctrl+Z 或点弯箭头撤销。
+
 ## 还不识字也能玩
 
 首页有三幅大图，可以从任一幅开始。三种玩法都不用开麦克风，也没有答错、计分或倒计时。点顶上的诗名可以按封面换诗，左右箭头也能翻页。在兔兔模拟器里，从「幼儿园」点「背古诗」→「更多古诗」，就会看到同样的三幅图。
@@ -93,6 +101,8 @@ npm run preview
 生产文件生成在 `dist`，可部署到静态网站的根目录或子目录。推送到 `main` 后，GitHub Actions 会构建并发布到 GitHub Pages。
 
 运行 `npm run preview` 后，可用 Python Playwright 回测麦克风权限、护眼定时、贴纸重置、跨标签页进度和手机播放。使用已安装的 Edge 时运行 `python scripts/test_regressions.py http://localhost:4173/ --channel msedge`。用 `python scripts/test_child_controls.py http://localhost:4173/ --channel msedge` 复测封面点听、逐句跟读、自己找和慢网切换。
+
+用 `python scripts/test_desktop_play.py http://localhost:4173/ --channel msedge --resize --all-poems` 在电脑上用鼠标、键盘操作，覆盖 12 种窗口尺寸、所有探索点和跨诗贴画。可把浏览器改成 `--channel chrome`，加上 `--official` 走真人原声。线上联调用 `python scripts/test_desktop_play.py https://shelllayer.github.io/gushi-toybox/ --host https://shelllayer.github.io/tutu-neighborhood/ --channel chrome --resize --official`。
 
 用 `python scripts/test_picture_relay.py http://localhost:4173/ --channel msedge --all-poems` 检查 15 首接诗、切换难度、预加载、静音和中途恢复。加上 `--official` 检查在线原声及逐句终点。用 `python scripts/test_quiz_guidance.py http://localhost:4173/ --channel msedge` 检查语音选答和跳过问答。
 

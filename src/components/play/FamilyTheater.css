@@ -76,6 +76,14 @@
 .theater-cue { display: grid; gap: 12px; }
 .theater-cue h2[aria-current] { background: #f5deb6; border-radius: 6px; }
 .theater-tools button { flex: 1; padding-inline: 4px; max-width: 180px; }
+.theater-next kbd { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .puppet:hover .puppet-face { outline: 5px solid #eaba58; outline-offset: 2px; }
+  .theater-game[data-casting=false] .puppet { cursor: grab; }
+  .puppet[data-held=true] { cursor: grabbing; }
+  .theater-next kbd { display: inline-block; border: 1px solid #fcf8e791; border-bottom-width: 2px;
+    padding: .14em .45em; font: 500 .66em/1.2 system-ui; border-radius: 4px; margin-left: 5px; color: #fff9e8; }
+}
 @media (orientation: portrait) {
   .theater-game { grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr) auto; }
   .theater-book { padding: 15px 5cqw 23px; gap: 1.6cqh; }

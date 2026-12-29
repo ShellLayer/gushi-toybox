@@ -37,6 +37,18 @@
   display: flex; align-items: center; gap: 5px; min-height: 36px; font-size: 13px; color: #514733; cursor: pointer;
 }
 .original-track input { width: 18px; height: 18px; accent-color: #235042; margin: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .play-entries button, .garden-nav .garden-studio, .play-entries .play-art { transition: box-shadow .16s, transform .16s; }
+  .library-home .play-entries button:hover, .garden-nav .garden-studio:hover {
+    transform: translateY(-2px); box-shadow: 0 4px 8px #744d2d32;
+  }
+  .play-entries button:hover .play-art { transform: scale(1.1); }
+  .play-screen :is(.play-top,.free-tools,.theater-book,.review-choices,.play-choices,.explore-actions) button:hover:not(:disabled) {
+    outline: 3px solid #c39048; outline-offset: 1px;
+  }
+  .play-screen .play-top .play-title:hover { background: #f6e6c8; }
+  .listen-credit:hover { box-shadow: 0 0 0 2px #e3bd72; }
+}
 @media (orientation: portrait) {
   .library-home .play-entries { padding-block: 9px; gap: 7px; }
   .library-home .play-entries button { flex-direction: column; padding: 5px 1px 7px; gap: 3px; font-size: clamp(15px,4cqw,22px); }

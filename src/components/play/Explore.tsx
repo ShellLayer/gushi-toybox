@@ -22,7 +22,7 @@ export function Explore(props: PlayProps) {
   const [found, setFound] = useState<number[]>([]);
   const [selected, setSelected] = useState(-1);
   const [hint, setHint] = useState(false);
-  const [light, setLight] = useState<{ x: number; y: number } | null>(null);
+  const [light, setLight] = useState(false);
   const gesture = useRef<number | null>(null);
   const next = ids.findIndex((_, i) => !found.includes(i));
   const complete = next === -1;
@@ -31,7 +31,8 @@ export function Explore(props: PlayProps) {
   const clue = (index: number) => `find_${ids[index]}` as const;
 
   useEffect(() => {
-    void play(['explore_welcome', clue(0)]);
+    const pointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    void play([pointer ? 'explore_mouse' : 'explore_welcome', clue(0)]);
   }, [play]);
 
   useEffect(() => {
@@ -67,7 +68,17 @@ export function Explore(props: PlayProps) {
     const r = event.currentTarget.getBoundingClientRect();
     return { x: clamp((event.clientX - r.left) * 100 / r.width), y: clamp((event.clientY - r.top) * 100 / r.height) };
   }
-  function cancelGesture() { gesture.current = null; setLight(null); }
+  function shine(event: PointerEvent<HTMLDivElement>) {
+    const { x, y } = point(event);
+    // The map is a size container. Move the lens without rendering every button on every mousemove.
+    const style = event.currentTarget.style;
+    style.setProperty('--light-x', x + '%');
+    style.setProperty('--light-y', y + '%');
+    style.setProperty('--glass-x', -x + '%');
+    style.setProperty('--glass-y', -y + '%');
+    if (!light) setLight(true);
+  }
+  function cancelGesture() { gesture.current = null; setLight(false); }
   function release(event: PointerEvent<HTMLDivElement>) {
     if (gesture.current !== event.pointerId) return;
     const { x, y } = point(event);
@@ -87,8 +98,15 @@ export function Explore(props: PlayProps) {
   const glow = (x: number, y: number, size: number) =>
     `radial-gradient(circle at ${x}% ${y}%, black ${size}%, transparent ${size * 1.95}%)`;
   const windows = found.map(i => glow(scene.stops[i][0], scene.stops[i][1], 15));
-  if (light) windows.push(glow(light.x, light.y, 18));
+  if (light) windows.push('radial-gradient(circle at var(--light-x) var(--light-y), black 18%, transparent 35%)');
   const mask = complete ? 'none' : windows.join(', ') || 'linear-gradient(transparent, transparent)';
+  const pond = poem.id === 'jiangnan' && <span className="explore-pond" aria-hidden="true">
+    {ids.map((id, i) => {
+      const [x, y] = scene.stops[i];
+      return <svg key={id} viewBox="0 0 120 120" data-visible={found.includes(i)}
+        style={{ left: x + '%', top: y + '%' }}><StickerPicture id={id} /></svg>;
+    })}
+  </span>;
 
   return <PlayShell {...props} audio={audio} mode="explore" onAgain={reset} againLabel="再找一遍" onResume={help}>
     <div className="explore-game" data-found={found.length} data-total={ids.length}>
@@ -99,19 +117,21 @@ export function Explore(props: PlayProps) {
             gesture.current = event.pointerId;
             const origin = (event.target as Element).closest('button') ?? event.currentTarget;
             origin.setPointerCapture(event.pointerId);
-            setLight(point(event));
+            shine(event);
           }}
-          onPointerMove={event => { if (gesture.current === event.pointerId) setLight(point(event)); }}
+          onPointerMove={event => {
+            if (gesture.current === event.pointerId || (event.pointerType === 'mouse' && !event.buttons)) {
+              shine(event);
+            }
+          }}
+          onPointerLeave={() => { if (gesture.current === null) setLight(false); }}
           onPointerUp={release} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture}>
           <img className="explore-mist" src={paper} alt="" draggable={false} />
           <img className="explore-clear" src={paper} alt="" draggable={false} style={{ maskImage: mask, WebkitMaskImage: mask }} />
-          {poem.id === 'jiangnan' && <div className="explore-pond" aria-hidden="true">
-            {ids.map((id, i) => {
-              const [x, y] = scene.stops[i];
-              return <svg key={id} viewBox="0 0 120 120" data-visible={found.includes(i)}
-                style={{ left: x + '%', top: y + '%' }}><StickerPicture id={id} /></svg>;
-            })}
-          </div>}
+          {pond}
+          {light && <span className="explore-lens" aria-hidden="true">
+            <span className="lens-glass"><span style={{ backgroundImage: `url("${paper}")` }}>{pond}</span></span>
+          </span>}
           {ids.map((id, i) => {
             const [x, y] = scene.stops[i];
             const seen = found.includes(i);
@@ -129,7 +149,6 @@ export function Explore(props: PlayProps) {
               </i>}
             </button>;
           })}
-          {light && <span className="explore-lens" style={{ left: light.x + '%', top: light.y + '%' }} />}
         </div>
       </div>
       <aside className="explore-card">

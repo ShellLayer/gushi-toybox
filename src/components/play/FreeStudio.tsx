@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ShoppingBasket as BasketIcon, Images, Undo2, Volume2 } from 'lucide-react';
-import { STICKERS } from '../../data/poems';
+import { ShoppingBasket as BasketIcon, Check, ChevronLeft, ChevronRight, Images, Undo2, Volume2 } from 'lucide-react';
+import { POEM_LIST, STICKERS } from '../../data/poems';
 import { BOARD_LIMIT, changeProgress } from '../../storage/progressStore';
 import { soundEngine } from '../../audio/soundEngine';
 import type { FreeBoard, PlacedSticker, StickerId } from '../../types';
-import { artworkUrl } from '../../utils/assetUrls';
+import { artworkUrl, coverUrl } from '../../utils/assetUrls';
 import { StickerArt } from '../StickerArt';
 import { PlayShell, PoemPicker, type PlayProps } from './PlayShell';
 import { PlayArt } from './PlayArt';
@@ -16,6 +16,11 @@ type Point = { x: number; y: number };
 type Drag = { finger: number; start: Point; id: StickerId; item?: PlacedSticker; moved: boolean };
 type Edit = (board: FreeBoard) => FreeBoard;
 const newId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+const desktop = () => window.matchMedia('(hover: hover) and (pointer: fine) and (orientation: landscape)').matches;
+const onCanvas = (p: Point, rect: DOMRect) => ({
+  x: Math.max(0, Math.min(100, (p.x - rect.left) / rect.width * 100)),
+  y: Math.max(0, Math.min(100, (p.y - rect.top) / rect.height * 100)),
+});
 const within = (point: Point, rect: DOMRect, tolerance = 0) =>
   point.x >= rect.left - tolerance && point.x <= rect.right + tolerance &&
   point.y >= rect.top - tolerance && point.y <= rect.bottom + tolerance;
@@ -59,6 +64,7 @@ export function FreeStudio({ board, ...props }: PlayProps & { board: FreeBoard }
   const { commit, undoable } = useCanvasHistory(board);
   const [choosingPaper, setChoosingPaper] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [aiming, setAiming] = useState(false);
   const selected = pieces.find(p => p.instanceId === selectedId);
   const canvas = useRef<HTMLDivElement>(null);
   const basket = useRef<HTMLButtonElement>(null);
@@ -70,8 +76,8 @@ export function FreeStudio({ board, ...props }: PlayProps & { board: FreeBoard }
     const switched = previousPoem.current !== poem.id;
     previousPoem.current = poem.id;
     if (singing.current) { singing.current = false; return; }
-    if (!switched) void play(['studio_welcome']);
-    else void play([`garden_title_${poem.id}`]);
+    if (!switched) void play([desktop() ? 'studio_mouse' : 'studio_welcome']);
+    else { setAiming(false); setSelectedId(null); void play([`garden_title_${poem.id}`]); }
   }, [poem.id, play]);
 
   function cancel() { drag.current = null; setDraft(null); }
@@ -87,6 +93,7 @@ export function FreeStudio({ board, ...props }: PlayProps & { board: FreeBoard }
   function sing(item: PlacedSticker) {
     const sticker = STICKERS[item.stickerId];
     setSelectedId(item.instanceId);
+    setAiming(!listening);
     if (listening) return;
     soundEngine.playByType(sticker.soundType);
     if (sticker.poemId !== poem.id) {
@@ -104,8 +111,32 @@ export function FreeStudio({ board, ...props }: PlayProps & { board: FreeBoard }
   function remove(item: PlacedSticker) {
     commit(b => ({ ...b, pieces: b.pieces.filter(p => p.instanceId !== item.instanceId) }));
     setSelectedId(null);
+    setAiming(false);
     void play(['studio_remove']);
   }
+  function position(item: PlacedSticker, spot: Point) {
+    const moved = { ...item, ...spot };
+    commit(b => !b.pieces.some(other => other.instanceId === item.instanceId) ? b : {
+      ...b, pieces: [...b.pieces.filter(other => other.instanceId !== item.instanceId), moved],
+    });
+    setSelectedId(item.instanceId);
+    setAiming(false);
+    if (!listening) soundEngine.playSoftTap();
+  }
+  function undo() {
+    audio.stop(); commit(); setSelectedId(null); setAiming(false); soundEngine.playSoftTap();
+  }
+  useEffect(() => {
+    const keyboard = (e: KeyboardEvent) => {
+      if (audio.paused || e.repeat || drag.current || document.querySelector('dialog[open]')) return;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && undoable) {
+        e.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener('keydown', keyboard);
+    return () => window.removeEventListener('keydown', keyboard);
+  });
   function down(e: PointerEvent<HTMLButtonElement>, id: StickerId, item?: PlacedSticker) {
     if (!e.isPrimary || e.button !== 0 || drag.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -128,24 +159,33 @@ export function FreeStudio({ board, ...props }: PlayProps & { board: FreeBoard }
     if (g.item && within(p, basket.current.getBoundingClientRect(), 10)) { remove(g.item); return; }
     const rect = canvas.current.getBoundingClientRect();
     if (!within(p, rect, 14)) return;
-    const spot = { x: (p.x - rect.left) / rect.width * 100, y: (p.y - rect.top) / rect.height * 100 };
-    if (!g.item) { add(g.id, spot); return; }
-    const moved = { ...g.item, ...spot };
-    commit(b => !b.pieces.some(item => item.instanceId === moved.instanceId) ? b : {
-      ...b, pieces: [...b.pieces.filter(item => item.instanceId !== moved.instanceId), moved],
-    });
-    setSelectedId(moved.instanceId);
-    if (!listening) soundEngine.playSoftTap();
+    const spot = onCanvas(p, rect);
+    if (!g.item) { add(g.id, spot); setAiming(false); return; }
+    position(g.item, spot);
   }
   const selectedSticker = selected && STICKERS[selected.stickerId];
   const index = listening || audio.active >= 0 ? audio.active : selectedSticker?.poemId === poem.id ? selectedSticker.verseIndex : -1;
   const verses = poem.lines.flatMap(l => l.verses);
-  const hint = pieces.length ? 'studio_move' : 'studio_welcome';
+  const hint = desktop() ? 'studio_listen' : pieces.length ? 'studio_move' : 'studio_welcome';
+  const canPlace = aiming && selected && !draft && !listening;
+  const first = Math.floor(POEM_LIST.indexOf(poem) / 5) * 5;
+  const group = (direction: number) => onPlay('studio', POEM_LIST[(first + direction*5 + POEM_LIST.length) % POEM_LIST.length].id);
 
-  return <PlayShell {...props} mode="studio" audio={audio} onResume={() => void play([hint])}>
+  return <PlayShell {...props} mode="studio" audio={audio} onResume={() => void play([hint])} onReview={() => setAiming(false)}>
     <div className="free-studio" onPointerMove={move} onPointerUp={release}
       onPointerCancel={cancel} onLostPointerCapture={e => { if (drag.current?.finger === e.pointerId) cancel(); }}>
       <div className="free-paper" ref={canvas} role="group" aria-label="我的贴画" data-paper={board.paper}
+        data-aiming={!!canPlace}
+        onPointerMove={event => {
+          if (!canPlace || event.pointerType !== 'mouse' || event.buttons) return;
+          const box = event.currentTarget.getBoundingClientRect();
+          event.currentTarget.style.setProperty('--cursor-x', (event.clientX - box.left) + 'px');
+          event.currentTarget.style.setProperty('--cursor-y', (event.clientY - box.top) + 'px');
+        }}
+        onClick={event => {
+          if (!canPlace || event.target !== event.currentTarget || event.detail !== 1) return;
+          position(selected, onCanvas({ x: event.clientX, y: event.clientY }, event.currentTarget.getBoundingClientRect()));
+        }}
         style={{ backgroundImage: `url("${artworkUrl(board.paper)}")` }}>
         {!pieces.length && !draft && !listening && <div className="free-empty" aria-hidden="true">
           <PlayArt name="studio" /><span>选一张贴纸，放到画里</span>
@@ -158,14 +198,24 @@ export function FreeStudio({ board, ...props }: PlayProps & { board: FreeBoard }
           onPointerDown={e => down(e, item.stickerId, item)} onClick={e => { if (!e.detail) sing(item); }}>
           <StickerArt stickerId={item.stickerId} size={92} />
         </button>)}
+        {canPlace && <span className="free-preview" aria-hidden="true"><StickerArt stickerId={selected.stickerId} /></span>}
       </div>
+      <nav className="free-sources" aria-label="看图换贴纸">
+        <button type="button" aria-label="上一组贴纸" onClick={() => group(-1)}><ChevronLeft /></button>
+        {POEM_LIST.slice(first, first + 5).map(p => <button type="button" key={p.id}
+          aria-pressed={poem.id === p.id} aria-label={`换成《${p.title}》的贴纸`}
+          onClick={() => onPlay('studio', p.id)}>
+          <img src={coverUrl(p.id)} alt="" draggable={false} />
+          {p.id === poem.id && <Check size={21} />}
+        </button>)}
+        <button type="button" aria-label="下一组贴纸" onClick={() => group(1)}><ChevronRight /></button>
+      </nav>
       <div className="free-tools">
         <button type="button" aria-label="换画纸" onClick={() => { audio.stop(); setChoosingPaper(true); }}>
           <Images /><span>换画纸</span>
         </button>
-        <button type="button" aria-label="撤销" disabled={!undoable} onClick={() => {
-          audio.stop(); commit(); setSelectedId(null); soundEngine.playSoftTap();
-        }}><Undo2 /><span>撤销</span></button>
+        <button type="button" aria-label="撤销" aria-keyshortcuts="Control+Z Meta+Z" disabled={!undoable} onClick={undo}>
+          <Undo2 /><span>撤销</span></button>
         <button type="button" ref={basket} aria-label="收起贴纸" data-over={draft?.recycle}
           onClick={() => { if (selected) remove(selected); else void play(['studio_move']); }}>
           <BasketIcon /><span>收起来</span>
@@ -185,7 +235,7 @@ export function FreeStudio({ board, ...props }: PlayProps & { board: FreeBoard }
             <StickerArt stickerId={id} size={104} />
           </button>)}
         </div>
-        <small>点一点贴上，拖一拖换位置</small>
+        <small>{canPlace ? '再点画里的空白处，贴到那里' : '点一点贴上，拖一拖换位置'}</small>
       </aside>
       {draft && createPortal(<div className="free-ghost" style={{ left: draft.x, top: draft.y }}>
         <StickerArt stickerId={draft.id} size={86} />

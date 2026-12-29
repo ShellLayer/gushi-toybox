@@ -79,6 +79,20 @@ export function FamilyTheater(props: PlayProps) {
     if (side === actor || curtainCall) takeBow();
     else if (!busy) { setDemonstrate(true); void play(['stage_next']); }
   }
+  // The adult can keep a hand on the keyboard while the child operates the mouse.
+  // Leave Space on the toolbar, role chooser and other focused controls native.
+  useEffect(() => {
+    function key(event: KeyboardEvent) {
+      if (event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          casting || review || paused || document.querySelector('dialog[open]')) return;
+      const el = event.target;
+      if (el !== document.body && !(el instanceof Element && el.closest('.puppet, .theater-next'))) return;
+      event.preventDefault();
+      if (!event.repeat) takeBow();
+    }
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
 
   // Each hand owns its own rod. A wobble counts as a tap, a performance never skips the verse.
   function hold(event: PointerEvent<HTMLButtonElement>, side: Side) {
@@ -161,14 +175,22 @@ export function FamilyTheater(props: PlayProps) {
             <h2 aria-current={audio.active === turn ? 'true' : undefined}>{verses[turn].text}</h2>
             <p>{curtainCall ? '两个人，一起来演整首诗。' : stops[turn][3]}</p>
           </div>
-          <button type="button" className="play-solid theater-next" onClick={takeBow} disabled={busy}>
-            {curtainCall ? <><Play />一起演全诗</> : busy ? <><Volume2 />听一听</> : <>演好啦<ArrowRight /></>}
+          <button type="button" className="play-solid theater-next" onClick={takeBow} disabled={busy}
+            aria-label={curtainCall ? '一起演全诗' : busy ? '听一听' : '演好啦'}>
+            {curtainCall ? <><Play />一起演全诗</> : busy ? <><Volume2 />听一听</> :
+              <>演好啦<ArrowRight /><kbd aria-hidden="true">空格</kbd></>}
           </button>
           <div className="theater-tools">
-            <button type="button" onClick={() => muted ? perform(child, 0) : again()}>
+            <button type="button" onClick={event => {
+              if (event.detail) event.currentTarget.blur();
+              if (muted) perform(child, 0); else again();
+            }}>
               {muted ? <><RotateCcw />重新演</> : <><Volume2 />再听一遍</>}
             </button>
-            <button type="button" onClick={() => exchange()}><ArrowLeftRight />换角色</button>
+            <button type="button" onClick={event => {
+              if (event.detail) event.currentTarget.blur();
+              exchange();
+            }}><ArrowLeftRight />换角色</button>
           </div>
         </>}
       </aside>
