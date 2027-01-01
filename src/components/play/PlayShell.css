@@ -113,3 +113,11 @@
 @media (prefers-reduced-motion: reduce) {
   .play-screen *, .play-screen *::before, .play-screen *::after { animation: none !important; transition: none !important; }
 }
+
+.review-choices { flex-wrap: wrap; }
+.review-choices button { flex: 1 1 120px; }
+@container (max-width: 999px) {
+  .review-choices { gap: 5px; }
+  .review-choices button { flex: 1; font-size: 14px; }
+  .review-choices button svg, .review-choices .play-art { display: none; }
+}

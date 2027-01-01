@@ -1,4 +1,4 @@
-import { Home, Volume2, VolumeX } from 'lucide-react';
+import { Home, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { classroomMuted, inClassroom } from '../classroom';
 import { useSyncExternalStore } from 'react';
 import { voiceManager } from '../audio/voiceManager';
@@ -10,6 +10,7 @@ interface PoemHeaderCardProps {
   usingBackup: boolean;
   onBackHome: () => void;
   onReplayAudio: () => void;
+  onRestart: () => void;
 }
 
 export function PoemVerses({ poem, waitingVerse = -1 }: { poem: PoemConfig; waitingVerse?: number }) {
@@ -25,16 +26,20 @@ export function PoemVerses({ poem, waitingVerse = -1 }: { poem: PoemConfig; wait
   );
 }
 
-export function PoemHeaderCard({ poem, step, usingBackup, onBackHome, onReplayAudio }: PoemHeaderCardProps) {
+export function PoemHeaderCard({ poem, step, usingBackup, onBackHome, onReplayAudio, onRestart }: PoemHeaderCardProps) {
   const reading = useSyncExternalStore(voiceManager.subscribeVerse, voiceManager.getVerse);
   const waitingVerse = step < poem.lines.length
     ? poem.lines.slice(0, step).reduce((total, line) => total + line.verses.length, 0) : -1;
   return (
     <header className="poem-header">
-      <button className="poem-tool" type="button" aria-label={inClassroom ? '回教室' : '返回选诗'} onClick={onBackHome}><Home /></button>
+      <div className="poem-ways">
+        <button className="poem-tool" type="button" aria-label={inClassroom ? '回教室' : '返回选诗'} onClick={onBackHome}><Home /></button>
+        {step > 0 && <button type="button" className="poem-tool poem-again" onClick={onRestart}
+          aria-label="从头玩这首诗" title="从头玩"><RotateCcw /></button>}
+      </div>
       <div className="poem-scroll">
         <div className="poem-byline" data-heading={reading?.poemId === poem.id && reading.index === -1}><strong>{poem.title}</strong>
-          <small>{poem.dynastyAuthor}{usingBackup && <span role="status"> · 备用朗读</span>}</small>
+          <small>{poem.dynastyAuthor} {step < poem.lines.length && <span className="poem-stage-count">{step + 1} / {poem.lines.length}</span>}{usingBackup && <span role="status"> · 备用朗读</span>}</small>
         </div>
         <PoemVerses poem={poem} waitingVerse={waitingVerse} />
       </div>

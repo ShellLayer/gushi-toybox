@@ -9,7 +9,7 @@ export function readScreen(): AppScreen {
   const params = new URLSearchParams(location.search);
   const poem = params.get('poem');
   const view = params.get('view');
-  if (view === 'relay' || view === 'explore' || view === 'theater' || view === 'studio') {
+  if (view === 'relay' || view === 'explore' || view === 'theater' || view === 'studio' || view === 'puzzle') {
     return { kind: view, poemId: poem && Object.hasOwn(POEMS, poem) ? poem as PoemId : 'yonge' };
   }
   if (poem && Object.hasOwn(POEMS, poem)) return { kind: 'poem', poemId: poem as PoemId };
@@ -19,12 +19,14 @@ export function readScreen(): AppScreen {
 
 export function readGrade() {
   const value = new URLSearchParams(location.search).get('grade');
-  return GRADES.find(g => String(g) === value) ?? 1;
+  if (value || inClassroom) return GRADES.find(g => String(g) === value) ?? 1;
+  try { return GRADES.find(g => String(g) === localStorage.getItem('gushi_grade')) ?? 1; }
+  catch { return 1; }
 }
 
 function level(url: URL) {
   const view = url.searchParams.get('view');
-  if (view === 'relay' || view === 'explore' || view === 'theater' || view === 'studio') return view;
+  if (view === 'relay' || view === 'explore' || view === 'theater' || view === 'studio' || view === 'puzzle') return view;
   if (url.searchParams.has('poem')) return 'poem';
   if (url.searchParams.get('view') === 'library') return url.searchParams.has('entry') ? 'entry' : 'library';
   return url.searchParams.get('view') === 'garden' ? 'garden' : 'home';

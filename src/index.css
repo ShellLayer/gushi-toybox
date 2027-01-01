@@ -32,7 +32,7 @@ body,
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  touch-action: none;
+  touch-action: pinch-zoom;
 }
 
 /* The classroom already has a picture strip for switching poems. */
@@ -52,7 +52,7 @@ body,
 /* Allow scrolling and text interaction inside Parent Center modal only */
 .parent-scrollable,
 .parent-scrollable * {
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -318,7 +318,7 @@ body,
     max-height: 100%;
     aspect-ratio: auto;
     overflow-y: auto;
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
     container-type: inline-size;
   }
   .poem-screen { height: auto; display: grid; grid-template-rows: auto 62.5cqw; }
@@ -386,4 +386,32 @@ body,
 }
 @media (prefers-reduced-motion: reduce) {
   .anim-pop, .anim-bounce, .anim-sway, .anim-float, .anim-breathe { animation: none; }
+}
+
+.poem-ways { display: flex; gap: 6px; }
+.poem-again { align-self: start; }
+.poem-stage-count { color: #774127; padding-left: .35em; white-space: nowrap; font: 600 .92em system-ui; }
+.storage-note { position: absolute; bottom: 0; left: 0; right: 0; z-index: 55; background: #fff2da; color: #803123; text-align: center; padding: 6px; font-size: 14px; }
+@media (orientation: portrait) {
+  .poem-ways { flex-direction: column; }
+  .poem-ways .poem-tool, .poem-header .poem-replay { width: 44px; }
+  .poem-header .poem-byline strong { font-size: clamp(21px,6.5cqw,30px); }
+  .poem-header .poem-verses { margin-top: 12px; gap: 4px; }
+  .poem-header .poem-verses span { font: bold clamp(18px,5.6cqw,26px)/1.45 KaiTi,"STKaiti",serif; }
+  .poem-screen .poem-header { padding-block: clamp(15px,3dvh,32px); }
+  .stage-frame:has(.poem-screen) { box-shadow: 0 8px 40px #6f4c201f; }
+}
+@media (orientation: landscape) and (max-width: 940px) {
+  .poem-ways { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+.scene-resume {
+  position: absolute; inset: 0; display: grid; place-items: center; background: #f8efd9;
+}
+.scene-resume button {
+  display: flex; align-items: center; gap: 8px; color: white; background: #295f4c;
+  padding: 16px; border-radius: 18px; font: 700 clamp(18px,4cqw,32px) KaiTi,STKaiti,serif;
 }

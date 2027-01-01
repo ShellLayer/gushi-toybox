@@ -30,7 +30,7 @@ export const ChunXiaoScene: React.FC<PoemSceneProps> = ({
 
   const [wipeProgress, setWipeProgress] = useState(0);
   const [mistCleared, setMistCleared] = useState(currentStep > 0);
-  const [birdsAwake, setBirdsAwake] = useState<[boolean, boolean, boolean]>([false, false, false]);
+  const [birdsAwake, setBirdsAwake] = useState<[boolean, boolean, boolean]>([currentStep > 1, currentStep > 1, currentStep > 1]);
   const [rainTaps, setRainTaps] = useState(0); // 0..2
   const [isRaining, setIsRaining] = useState(false);
   const [petalShakes, setPetalShakes] = useState(0); // 0..3

@@ -110,7 +110,17 @@ function StickerAlbum({ poem, active, items, onUpdate, onTap }: AlbumProps) {
           aria-label={'画中的' + STICKERS[item.stickerId].name} tabIndex={0} className="garden-sticker"
           data-sticker={item.stickerId} data-lit={STICKERS[item.stickerId].verseIndex === active} opacity={draft?.instanceId === item.instanceId ? .2 : 1}
           onPointerDown={e => startDrag(e, item)} onClick={e => { if (e.detail === 0) onTap(item.stickerId); }}
-          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(item.stickerId); } }}>
+          onKeyDown={e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(item.stickerId); return; }
+            if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+            e.preventDefault();
+            const step = e.shiftKey ? 48 : 16;
+            const next = onPaper({ ...item,
+              x: item.x + (e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0),
+              y: item.y + (e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0),
+            });
+            if (placed.every(other => other === item || Math.hypot(other.x - next.x, other.y - next.y) >= 155)) onUpdate(next, 'move');
+          }}>
           <circle r="79" fill="transparent" />
           <g transform="translate(-76 -76)"><StickerArt stickerId={item.stickerId} size={152} /></g>
         </g>
@@ -235,11 +245,12 @@ interface PageProps {
   next?: () => void;
   demo?: boolean;
   turned: boolean;
+  counter: string;
   onStart: () => void;
   onStudio: () => void;
 }
 
-function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turned, onStart, onStudio }: PageProps) {
+function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turned, counter, onStart, onStudio }: PageProps) {
   const ids = poem.rewardStickers;
   const verses = poem.lines.flatMap(line => line.verses);
   const reading = useSyncExternalStore(voiceManager.subscribeVerse, voiceManager.getVerse);
@@ -476,7 +487,7 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
       <div className="garden-page">
         <nav className="garden-pages" aria-label="选择诗画">
           <button type="button" aria-label="上一首诗画" disabled={!previous} onClick={previous}><ChevronLeft /></button>
-          <div data-heading={playingAll && active < 0}><h2>{poem.title}</h2><small>{poem.dynastyAuthor}</small></div>
+          <div data-heading={playingAll && active < 0}><h2>{poem.title}</h2><small>{poem.dynastyAuthor}　{counter}</small></div>
           <button type="button" aria-label="下一首诗画" disabled={!next} onClick={next}><ChevronRight /></button>
         </nav>
         {game ? <div className="garden-round-info">
@@ -526,7 +537,7 @@ function GardenPage({ poem, items, onUpdate, onBack, previous, next, demo, turne
         </div>
         {!game && <div className="garden-foot">
           <p className="garden-prompt" role="status">{celebrating ? '全都亮过啦！' : playingAll ? '看看哪张画亮了？'
-            : editing ? '加一张，或收起一张' : demo ? '先来玩一玩《咏鹅》' : muted ? '点图看诗句，拖动摆贴纸' : '点图听一句，拖动摆贴纸'}</p>
+            : editing ? '加一张，或收起一张' : demo ? '体验页 · 读完诗来领贴纸' : muted ? '点图看诗句，拖动摆贴纸' : '点图听一句，拖动摆贴纸'}</p>
           {demo ? <button type="button" onClick={onStart}>玩《咏鹅》</button> :
             !playingAll && !celebrating && <button type="button" aria-pressed={editing} onClick={() => {
               changeMode(editing ? 'idle' : 'arrange');
@@ -552,6 +563,7 @@ export function StickerGarden({ progress, initialPoem, onUpdatePlaced, onStartPo
   })));
   const items = page < 0 ? samples : progress.placedStickers.filter(item => poem.rewardStickers.includes(item.stickerId));
   return <GardenPage key={page < 0 ? 'demo' : poem.id} poem={poem} items={items} demo={page < 0} turned={turned}
+    counter={page < 0 ? '体验' : (page + 1) + ' / ' + albums.length}
     previous={page > 0 ? () => turnPage(albums[page - 1].id) : undefined}
     next={page >= 0 && page < albums.length - 1 ? () => turnPage(albums[page + 1].id) : undefined}
     onUpdate={page < 0 ? item => setSamples(old => old.map(p => p.instanceId === item.instanceId ? item : p)) : onUpdatePlaced}

@@ -14,6 +14,8 @@ export interface LibraryEntry {
   source: string;
   audioPage?: string;
   audioSrc?: string;
+  /** Start with the bundled reading when a demonstration uses a historical pronunciation. */
+  preferPractice?: boolean;
   readingProvider?: string;
   relatedReading?: { label: string; url: string };
   passage?: {

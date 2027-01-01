@@ -38,6 +38,10 @@ export const ParticleCanvas = React.forwardRef<ParticleCanvasHandle>(function Pa
   const rafRef = useRef<number | null>(null);
 
   const ensureLoop = () => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      particlesRef.current.length = 0;
+      return;
+    }
     if (rafRef.current !== null) return;
     const render = () => {
       const canvas = canvasRef.current;
@@ -147,6 +151,7 @@ export const ParticleCanvas = React.forwardRef<ParticleCanvasHandle>(function Pa
     return () => {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
       }
     };
   }, []);

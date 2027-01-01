@@ -175,9 +175,9 @@ export function FamilyTheater(props: PlayProps) {
             <h2 aria-current={audio.active === turn ? 'true' : undefined}>{verses[turn].text}</h2>
             <p>{curtainCall ? '两个人，一起来演整首诗。' : stops[turn][3]}</p>
           </div>
-          <button type="button" className="play-solid theater-next" onClick={takeBow} disabled={busy}
-            aria-label={curtainCall ? '一起演全诗' : busy ? '听一听' : '演好啦'}>
-            {curtainCall ? <><Play />一起演全诗</> : busy ? <><Volume2 />听一听</> :
+          <button type="button" className="play-solid theater-next" onClick={busy ? audio.stop : takeBow}
+            aria-label={curtainCall ? '一起演全诗' : busy ? '跳过这次示范' : '演好啦'}>
+            {curtainCall ? <><Play />一起演全诗</> : busy ? <><Hand />我来演</> :
               <>演好啦<ArrowRight /><kbd aria-hidden="true">空格</kbd></>}
           </button>
           <div className="theater-tools">

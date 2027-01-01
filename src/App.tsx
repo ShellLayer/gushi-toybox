@@ -3,6 +3,8 @@ import {
   connectClassroom, getClassroomMute, inClassroom, reportClassroomView,
   requestClassroomSound, returnToClassroom, subscribeClassroomMute,
 } from './classroom';
+import { flushSync } from 'react-dom';
+import { Play } from 'lucide-react';
 import { POEMS } from './data/poems';
 import { soundEngine } from './audio/soundEngine';
 import { voiceManager } from './audio/voiceManager';
@@ -12,6 +14,8 @@ import {
   changeProgress,
   recordPoemCompletion,
   resetProgress,
+  saveStep,
+  isTemporaryProgress,
   subscribeProgress,
   updateEyeCareSettings,
   updatePlacedStickers,
@@ -41,28 +45,46 @@ const classicScenes: Partial<Record<PoemId, React.ComponentType<PoemSceneProps>>
   chunxiao: ChunXiaoScene,
 };
 
+const restKey = inClassroom ? 'gushi_classroom_rest' : 'gushi_rest';
+
 type GatePurpose = 'parentCenter' | 'extendSleep' | null;
+
+function openAtBookmark(progress: ProgressState) {
+  const screen = readScreen();
+  if (inClassroom || screen.kind !== 'poem') return { screen, step: 0 };
+  const step = progress.bookmarks[screen.poemId]?.step ?? 0;
+  if (step > POEMS[screen.poemId].lines.length) return { screen: { ...screen, kind: 'mic' as const }, step };
+  return { screen, step };
+}
 
 export const App: React.FC = () => {
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
-  const [screen, setScreen] = useState<AppScreen>(readScreen);
+  const [opening] = useState(() => openAtBookmark(progress));
+  const [screen, setScreen] = useState<AppScreen>(opening.screen);
   const muted = React.useSyncExternalStore(subscribeClassroomMute, getClassroomMute);
   const [entered, setEntered] = useState(!inClassroom || typeof IntersectionObserver === 'undefined');
   const grade = readGrade();
   const rewardRequest = useRef<symbol | null>(null);
   const gardenPoem = useRef<PoemId | undefined>(undefined);
   const fromGarden = useRef(false);
-  const [poemStep, setPoemStep] = useState(0);
+  const [poemStep, setPoemStep] = useState(opening.step);
+  const [take, setTake] = useState(0);
+  const [scenePaused, setScenePaused] = useState(document.hidden);
   const [replaySignal, setReplaySignal] = useState(0);
 
   const [gatePurpose, setGatePurpose] = useState<GatePurpose>(null);
   const [showParentCenter, setShowParentCenter] = useState(false);
   const [sleepGuardOpen, setSleepGuardOpen] = useState(() => {
-    if (!inClassroom) return false;
-    try { return sessionStorage.getItem('gushi_classroom_rest') === 'yes'; }
+    try { return sessionStorage.getItem(restKey) === 'yes'; }
     catch { return false; }
   });
-  const activeSeconds = useRef(0);
+  const [elapsed] = useState(() => {
+    try {
+      const value = Number(sessionStorage.getItem(restKey + '_time'));
+      return Number.isSafeInteger(value) && value >= 0 && !sleepGuardOpen ? value : 0;
+    } catch { return 0; }
+  });
+  const activeSeconds = useRef(elapsed);
   const [readingNotice, setReadingNotice] = useState<'loading' | 'retrying' | 'backup' | ReadingFailure | null>(null);
 
   useEffect(() => {
@@ -78,12 +100,10 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     reportClassroomView(screen, sleepGuardOpen);
-    if (inClassroom) {
-      try {
-        if (sleepGuardOpen) sessionStorage.setItem('gushi_classroom_rest', 'yes');
-        else sessionStorage.removeItem('gushi_classroom_rest');
-      } catch { /* The current visit still enforces the break with memory alone. */ }
-    }
+    try {
+      if (sleepGuardOpen) sessionStorage.setItem(restKey, 'yes');
+      else sessionStorage.removeItem(restKey);
+    } catch { /* Keep enforcing this break in memory. */ }
   }, [screen, sleepGuardOpen]);
 
   useEffect(() => connectClassroom(section => {
@@ -118,9 +138,11 @@ export const App: React.FC = () => {
       setShowParentCenter(false);
       setGatePurpose(null);
       setReadingNotice(null);
-      setPoemStep(0);
+      const next = openAtBookmark(loadProgress());
+      setScenePaused(document.hidden);
+      setPoemStep(next.step);
       setReplaySignal(0);
-      setScreen(readScreen());
+      setScreen(next.screen);
     };
     window.addEventListener('popstate', sync);
     window.addEventListener('gushi-navigate', sync);
@@ -144,6 +166,20 @@ export const App: React.FC = () => {
       voiceManager.onSceneReading = undefined;
     };
   }, []);
+
+  // Unmount before cancelling speech. Cancelling a clip resolves its promise and
+  // must not count as a completed verse while the child is in another tab.
+  useEffect(() => {
+    if (screen.kind !== 'poem' || sleepGuardOpen) return;
+    const pause = () => {
+      if (!document.hidden) return;
+      flushSync(() => setScenePaused(true));
+      voiceManager.stopSpeech();
+      setReadingNotice(null);
+    };
+    document.addEventListener('visibilitychange', pause);
+    return () => document.removeEventListener('visibilitychange', pause);
+  }, [screen.kind, sleepGuardOpen]);
 
   // Sync background music preference
   useEffect(() => {
@@ -173,12 +209,27 @@ export const App: React.FC = () => {
     const limitMin = progress.settings.limitMinutes;
     if (!entered || limitMin <= 0 || sleepGuardOpen) return;
 
+    const remember = () => {
+      try { sessionStorage.setItem(restKey + '_time', String(activeSeconds.current)); }
+      catch { /* Private browsing can disable storage. */ }
+    };
     const timer = window.setInterval(() => {
       if (!document.hidden && ++activeSeconds.current >= limitMin * 60) startBreak();
     }, 1000);
-
-    return () => window.clearInterval(timer);
+    document.addEventListener('visibilitychange', remember);
+    window.addEventListener('pagehide', remember);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', remember);
+      window.removeEventListener('pagehide', remember);
+      remember();
+    };
   }, [entered, progress.settings.limitMinutes, sleepGuardOpen, startBreak]);
+
+  useEffect(() => {
+    if (inClassroom || screen.kind !== 'home') return;
+    try { localStorage.setItem('gushi_grade', String(grade)); } catch { /* Use the URL alone. */ }
+  }, [grade, screen.kind]);
 
   const handleEnterPoem = (poemId: PoemId) => {
     navigate({ poem: poemId, ...(inClassroom && { grade: String(POEMS[poemId].grade) }) });
@@ -211,12 +262,14 @@ export const App: React.FC = () => {
       voiceManager.stopSpeech();
       return;
     }
-    if (screen.kind === 'garden') goHome();
+    const view = new URLSearchParams(location.search).get('view');
+    if (screen.kind === 'garden' || (view !== 'garden' && view !== 'library')) goHome();
     else navigate({ poem: null }, 'up');
   };
 
   const handleFinishInteractiveScene = (poemId: PoemId) => {
     setReadingNotice(null);
+    if (!inClassroom) void saveStep(poemId, POEMS[poemId].lines.length + 1);
     setScreen({ kind: 'mic', poemId });
   };
 
@@ -257,22 +310,30 @@ export const App: React.FC = () => {
     }
   };
 
+  const advanceScene = (step: number) => {
+    if (screen.kind !== 'poem') return;
+    setPoemStep(step);
+    if (!inClassroom) void saveStep(screen.poemId, step);
+  };
+
   const ClassicScene = screen.kind === 'poem' ? classicScenes[screen.poemId] : undefined;
   const waiting = readingNotice === 'loading' || readingNotice === 'retrying';
   const usingBackup = !!readingNotice && !waiting;
-  const inPlay = screen.kind === 'explore' || screen.kind === 'theater' || screen.kind === 'studio';
+  const inPlay = screen.kind === 'puzzle' || screen.kind === 'explore' || screen.kind === 'theater' || screen.kind === 'studio';
 
   if (!entered) return null;
 
   return (
     <div
       className="app-viewport"
+      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') soundEngine.unlockAudio(); }}
       onPointerDown={() => {
         soundEngine.unlockAudio();
       }}
     >
       <div className="stage-frame">
         {!sleepGuardOpen && <>
+        {isTemporaryProgress() && screen.kind === 'home' && <div className="storage-note" role="status">本机存储不可用，新进度仅在本页保留。</div>}
         {readingNotice && ((!inPlay && screen.kind !== 'poem' && screen.kind !== 'relay') || waiting) && <div className="reading-notice" role="status">
           {readingNotice === 'loading' ? '正在加载真人朗读…' : readingNotice === 'retrying' ? '正在重连真人录音…'
             : readingNotice === 'backup' ? '正在使用备用朗读' : readingFailureMessage(readingNotice) + '。已切换到备用朗读。'}
@@ -290,18 +351,19 @@ export const App: React.FC = () => {
             onRelay={startRelay}
             onOpenLibrary={openLibrary}
             onOpenGarden={() => { gardenPoem.current = undefined; navigate({ view: 'garden' }); }}
-            onOpenParentGate={() => setGatePurpose('parentCenter')}
+            onOpenParentGate={() => { voiceManager.stopSpeech(); setGatePurpose('parentCenter'); }}
+            onMusic={() => handleUpdateSettings({ bgmEnabled: !progress.settings.bgmEnabled })}
           />
         )}
 
         {screen.kind === 'relay' && (
           <PictureRelay poem={POEMS[screen.poemId]} usingBackup={usingBackup} onSelect={startRelay}
-            onBack={goHome} onPlay={() => navigate({ view: null, poem: screen.poemId }, 'replace')} />
+            onBack={goHome} onPuzzle={() => openPlay('puzzle', screen.poemId)} onPlay={() => navigate({ view: null, poem: screen.poemId }, 'replace')} />
         )}
 
         {inPlay &&
           <PoetryPlay key={screen.kind === 'studio' ? 'studio' : screen.kind + screen.poemId}
-            mode={screen.kind} poem={POEMS[screen.poemId]} board={progress.freeBoard} usingBackup={usingBackup}
+            mode={screen.kind} poem={POEMS[screen.poemId]} board={progress.freeBoard} puzzle={progress.puzzles[screen.poemId]} usingBackup={usingBackup}
             onPlay={openPlay} onBack={screen.kind === 'studio' && fromGarden.current
               ? () => navigate({ view: 'garden', poem: null }, 'up') : goHome} />}
 
@@ -314,12 +376,23 @@ export const App: React.FC = () => {
             })} />
         )}
 
-        {screen.kind === 'poem' && (
-          <div className="poem-screen" key={screen.poemId}>
+        {screen.kind === 'poem' && scenePaused && <div className="scene-resume">
+          <button type="button" onClick={() => { soundEngine.unlockAudio(); setScenePaused(false); }}>
+            <Play />继续《{POEMS[screen.poemId].title}》
+          </button>
+        </div>}
+        {screen.kind === 'poem' && !scenePaused && (
+          <div className="poem-screen" key={screen.poemId + take}>
             <PoemHeaderCard
               poem={POEMS[screen.poemId]}
               usingBackup={usingBackup}
               step={poemStep}
+              onRestart={() => {
+                voiceManager.stopSpeech();
+                advanceScene(0);
+                setReplaySignal(0);
+                setTake(n => n + 1);
+              }}
               onBackHome={handleBackHome}
               onReplayAudio={() => {
                 if (muted) requestClassroomSound();
@@ -331,7 +404,7 @@ export const App: React.FC = () => {
             {ClassicScene ? (
               <ClassicScene
                 currentStep={poemStep}
-                onAdvanceStep={setPoemStep}
+                onAdvanceStep={advanceScene}
                 onPoemFinish={() => handleFinishInteractiveScene(screen.poemId)}
                 replaySignal={replaySignal}
               />
@@ -340,7 +413,7 @@ export const App: React.FC = () => {
                 poemId={screen.poemId}
                 spokenQuizzes={progress.settings.spokenQuizzes}
                 currentStep={poemStep}
-                onAdvanceStep={setPoemStep}
+                onAdvanceStep={advanceScene}
                 onPoemFinish={() => handleFinishInteractiveScene(screen.poemId)}
                 replaySignal={replaySignal}
               />
@@ -352,6 +425,13 @@ export const App: React.FC = () => {
           <MagicMicStage
             poemId={screen.poemId}
             onFinishMic={() => handleFinishMic(screen.poemId)}
+            onRestart={() => {
+              voiceManager.stopSpeech();
+              if (!inClassroom) void saveStep(screen.poemId, 0);
+              setPoemStep(0);
+              setReplaySignal(0);
+              setScreen({ kind: 'poem', poemId: screen.poemId });
+            }}
             onBackHome={handleBackHome}
           />
         )}
@@ -360,6 +440,7 @@ export const App: React.FC = () => {
           <StickerRewardModal
             poemId={screen.poemId}
             onRelay={() => startRelay(screen.poemId)}
+            onPuzzle={() => openPlay('puzzle', screen.poemId)}
             newlyUnlocked={screen.newlyUnlocked}
             onGoGarden={() => {
               gardenPoem.current = screen.poemId;
@@ -384,7 +465,6 @@ export const App: React.FC = () => {
           <ParentCenterModal
             progress={progress}
             onUpdateSettings={handleUpdateSettings}
-            onPreviewSleepGuard={startBreak}
             onResetProgress={scope => void changeProgress(prev => resetProgress(prev, scope))}
             onClose={() => setShowParentCenter(false)}
           />

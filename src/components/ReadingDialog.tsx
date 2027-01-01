@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Headphones, MessagesSquare, Pause, Play, Repeat2, Square, Volume2, X } from 'lucide-react';
+import { ReadingSpeed } from './ReadingSpeed';
 import { StickerArt } from './StickerArt';
 import { GRADES, GRADE_LABELS, type PoemId } from '../types';
 import { creditEnds, POEMS, POEM_LIST, titleStarts, verseAtTime } from '../data/poems';
@@ -22,12 +23,14 @@ const backupStarts: Record<string, number[]> = audioCues;
 export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: ReadingDialogProps) {
   const [poemId, setPoemId] = useState(initialPoem);
   const request = useRef(0);
+  const [rate, setRate] = useState(1);
+  const resumePosition = useRef<number | null>(null);
   const [playing, setPlaying] = useState<Part | null>(null);
   const [position, setPosition] = useState<number | null>(null);
   const [resumeAt, setResumeAt] = useState<number | null>(null);
   const [failure, setFailure] = useState<ReadingFailure | null>(null);
   const [retrying, setRetrying] = useState(false);
-  const [backup, setBackup] = useState(false);
+  const [backup, setBackup] = useState(() => !navigator.onLine);
   const [entireTrack, setEntireTrack] = useState(false);
   const [slow, setSlow] = useState(false);
   const lastPart = useRef<Part>('full');
@@ -60,7 +63,9 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
       if (!document.hidden) return;
       request.current++;
       voiceManager.stopSpeech();
+      if (lastPart.current === 'full' && resumePosition.current !== null) setResumeAt(resumePosition.current);
       setPlaying(null);
+      setRetrying(false);
       setPosition(null);
     };
     document.addEventListener('visibilitychange', pauseIfHidden);
@@ -73,6 +78,7 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
   }, [autoplay]);
 
   function stop() {
+    resumePosition.current = null;
     request.current++;
     voiceManager.stopSpeech();
     setPlaying(null);
@@ -86,7 +92,7 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
     setResumeAt(null);
     setPractice(null);
     setFailure(null);
-    setBackup(false);
+    setBackup(!navigator.onLine);
   }
 
   async function play(part: Part, echo = false, useBackup = backup) {
@@ -97,6 +103,7 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
     }
     const ticket = ++request.current;
     lastPart.current = part;
+    resumePosition.current = null;
     setSlow(false);
     const local = useBackup || (part === 'credit' && creditEnd === null);
     const full = !local && entireTrack && part === 'full';
@@ -119,12 +126,14 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
     setPosition(null);
     setResumeAt(null);
     const url = local ? voiceClipUrl(poem.fullVoiceKey) : poem.readingAudio;
-    const result = await voiceManager.listenToTextbook({ url, start, end }, now => {
+    const result = await voiceManager.listenToTextbook({ url, start, end, rate }, now => {
       if (request.current !== ticket) return;
+      resumePosition.current = now;
       setPosition(now);
       setRetrying(false);
     }, () => { if (request.current === ticket) setRetrying(true); });
     if (request.current !== ticket) return;
+    resumePosition.current = null;
     setPlaying(null);
     setPosition(null);
     if (result.status === 'failed') { setFailure(result); return; }
@@ -158,6 +167,12 @@ export function ReadingDialog({ initialPoem, autoplay, onRelay, onClose }: Readi
             ))}
           </select>
         </label>
+        <div className="reading-options">
+          <ReadingSpeed rate={rate} setRate={setRate} />
+          <button type="button" aria-pressed={backup} onClick={() => {
+            stop(); setPractice(null); setResumeAt(null); setFailure(null); setBackup(!backup);
+          }}>{backup ? '换教材示范' : '换备用朗读'}</button>
+        </div>
         <div className="reading-poem">
           <div className="reading-illustration" data-heading={activeVerse === -1} style={{ backgroundImage: `url("${coverUrl(poem.id)}")` }}>
             <div><h3>{poem.title}</h3><span>{poem.dynastyAuthor}</span></div>

@@ -29,6 +29,7 @@ class VoiceManager {
   private activeResolve: (() => void) | null = null;
   private waitingForReading = false;
   private skipToBackup = false;
+  private preferLocalUntil = 0;
   public onSceneReading?: (state: 'loading' | 'retrying' | 'backup' | ReadingFailure | null) => void;
 
   public useBackupNow() {
@@ -88,6 +89,7 @@ class VoiceManager {
     const token = this.playToken;
     soundEngine.duckBgm(true);
     const result = await this.playReading(clip, token, onTime, onRetry);
+    if (result.status === 'ended' && /^https?:/.test(clip.url)) this.preferLocalUntil = 0;
     if (token === this.playToken) soundEngine.duckBgm(false);
     return result;
   }
@@ -213,7 +215,13 @@ class VoiceManager {
       const timer = window.setTimeout(() => announceWait('loading'), 950);
       let heardRecording = false;
       const excerpt = single ? { url: clip.url, start: single.start, end: single.end } : clip;
-      const result = await this.playReading(excerpt, myToken, (now) => {
+      // A slow external source should not hold up each step of a game. A manual
+      // textbook request still uses the full timeout, even during this cooldown.
+      const preferLocal = Date.now() < this.preferLocalUntil;
+      const fallback = window.setTimeout(() => {
+        if (myToken === this.playToken && !heardRecording) this.useBackupNow();
+      }, 4000);
+      const result: ReadingResult = preferLocal ? { status: 'stopped' } : await this.playReading(excerpt, myToken, (now) => {
         mark(verseInRecording(key, 'official', now));
         clearTimeout(timer);
         if (!heardRecording || this.waitingForReading) this.onSceneReading?.(null);
@@ -224,13 +232,15 @@ class VoiceManager {
         announceWait('retrying');
       });
       clearTimeout(timer);
+      clearTimeout(fallback);
       if (myToken !== this.playToken) return;
       this.waitingForReading = false;
-      if (result.status !== 'failed' && !this.skipToBackup) {
+      if (!preferLocal && result.status !== 'failed' && !this.skipToBackup) {
         this.onSceneReading?.(null);
         soundEngine.duckBgm(false);
         return;
       }
+      if (!preferLocal && navigator.onLine) this.preferLocalUntil = Date.now() + 60_000;
       this.onSceneReading?.(result.status === 'failed' ? result : 'backup');
       this.skipToBackup = false;
 
@@ -348,13 +358,17 @@ class VoiceManager {
       this.activeTimer = window.setTimeout(finish, safetyMs);
 
       try {
-        const utter = new SpeechSynthesisUtterance(text);
+        // Pronunciation hints only for the device synthesizer. Keep the actual
+        // poem, its captions, clip keys and the reader's own recordings intact.
+        const spoken = text.replace(/残阳铺水/g, '残阳扑水').replace(/蜻蜓蛱蝶/g, '蜻蜓颊蝶')
+          .replace(/只缘身在/g, '纸缘身在').replace(/掠过水面/g, '略过水面');
+        const utter = new SpeechSynthesisUtterance(spoken);
         utter.lang = 'zh-CN';
         utter.rate = 0.86;
         utter.pitch = 1.12;
 
         const voices = window.speechSynthesis.getVoices();
-        const zhVoices = voices.filter((v) => v.lang.toLowerCase().includes('zh'));
+        const zhVoices = voices.filter(v => /^(?:zh|cmn)(?:[-_]Hans)?[-_](?:CN|SG)$/i.test(v.lang));
         const preferred =
           zhVoices.find((v) =>
             /xiaoyi|xiaoxiao|yaoyao|tingting|meijia|natural/i.test(v.name),

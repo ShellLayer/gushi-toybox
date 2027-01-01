@@ -1,0 +1,73 @@
+.parent-modal { padding: 0; border: 0; background: none; color: #28453a; max-height: 94dvh; max-width: 96vw;
+  overscroll-behavior: contain; border-radius: 22px; box-shadow: 0 12px 58px #16291f50; }
+.parent-modal::backdrop { background: #172a22a8; backdrop-filter: blur(4px); }
+.parent-modal, .parent-modal * { touch-action: pan-y pinch-zoom; }
+.parent-modal button:focus-visible, .parent-modal select:focus-visible { outline: 3px solid #aa4f31; outline-offset: 1px; }
+.parent-gate { width: min(94vw,420px); }
+.parent-gate .gate-card { border-radius: 22px; }
+.parent-center { width: min(95vw,780px); height: min(92dvh,800px); }
+.parent-center .parent-scrollable {
+  height: 100%; display: grid; grid-template-rows: auto auto minmax(0,1fr); color: #25493e; border: 1px solid #d6c29b;
+  border-radius: 20px; background: #fcf7ec; overflow: hidden;
+}
+.parent-center :is(header,nav,.parent-options,.learning-item,.voice-item,label) { display: flex; align-items: center; gap: 10px; }
+.parent-center header { justify-content: space-between; padding: 14px 24px 10px; }
+.parent-center h2, .parent-center h3 { font: bold 28px/1.2 KaiTi,STKaiti,serif; margin: 0; color: #224d3b; }
+.parent-center h3 { font-size: 21px; margin-bottom: 8px; }
+.parent-center h3 small { font: 14px system-ui; color: #71593d; }
+.parent-center button, .parent-center select { border: 1px solid #cfbb96; border-radius: 10px; padding: 7px 12px; background: #fffcf2;
+  display: inline-flex; gap: 5px; align-items: center; justify-content: center; min-height: 44px; color: inherit; cursor: pointer;
+  font: 600 15px/1.35 "Microsoft YaHei",system-ui,sans-serif; }
+.parent-center .rest-screen button, .parent-center .rest-screen h2 { color: #fff9ee; }
+.parent-center button:hover:not(:disabled) { border-color: #527f68; }
+.parent-center button[aria-pressed=true] { background: #2c614e; color: #fff9ee; border-color: #2c614e; }
+.parent-center button.danger { color: #fff9ee; background: #9a3c27; }
+.parent-center button:disabled { opacity: .5; cursor: default; }
+.parent-center header button { border-radius: 50%; width: 44px; }
+.parent-center nav { padding: 0 22px 12px; border-bottom: 1px solid #ded0b4; gap: 5px; }
+.parent-center nav button { flex: 1; padding-inline: 0; background: transparent; border: none; }
+.parent-body { overflow-y: auto; padding: 16px 22px 24px; scrollbar-width: thin; }
+.parent-body section { padding: 16px; border: 1px solid #e1d5bc; background: #fffdf7; border-radius: 14px; }
+.parent-body section + section { margin-top: 14px; }
+.parent-body p { color: #655c49; font-size: 14px; line-height: 1.6; margin: 7px 0 12px; }
+.parent-body p[role] { color: #943f24; }
+.parent-body .parent-options { flex-wrap: wrap; margin-block: 10px; gap: 7px; }
+.parent-body label { min-height: 44px; cursor: pointer; }
+.parent-body select { flex: 1; min-width: 0; }
+.parent-body input { width: 21px; height: 21px; accent-color: #2c614e; }
+.learning-counts { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; text-align: center; margin-bottom: 14px; }
+.learning-counts div { border-radius: 12px; padding: 12px 2px; font-size: 14px; background: #f1e7cf; color: #665233; }
+.learning-counts b { display: block; color: #25493c; font: bold clamp(18px,4vw,24px) KaiTi,STKaiti,serif; margin-bottom: 4px; }
+.learning-item, .voice-item { border-top: 1px solid #e5d9be; padding: 9px 0; font-size: 15px; }
+.learning-item img { width: 60px; height: 45px; object-fit: cover; border-radius: 6px; }
+.learning-item span { margin-left: auto; flex: none; display: flex; gap: 5px; align-items: center; color: #7f6037; font-size: 14px; }
+.learning-item span[data-read=true] { color: #27614c; }
+.learning-item p { margin: 2px 0 0; font-size: 13px; }
+.voice-item { flex-wrap: wrap; }
+.voice-item:first-of-type { margin-top: 14px; }
+.voice-item > div:first-child { flex: 1 0 min(195px,100%); line-height: 1.6; }
+.voice-item small { display: block; color: #2e6551; }
+.voice-item .parent-options { margin: 0; }
+@media (max-width: 560px), (max-height: 520px) {
+  .parent-center header { padding: 5px 12px; }
+  .parent-center h2 { font-size: 23px; }
+  .parent-center h3 { font-size: 18px; }
+  .parent-center h3 small { font-size: 12px; }
+  .parent-center nav { padding: 0 6px 6px; gap: 2px; }
+  .parent-center nav button { font-size: 14px; }
+  .parent-body { padding: 10px; }
+  .parent-body section { padding: 11px; }
+  .learning-item img { width: 44px; height: 38px; }
+  .learning-counts { gap: 4px; }
+  .learning-counts div { font-size: 13px; }
+  .learning-counts b { font-size: 15px; }
+  .parent-center .rest-screen h2 { font-size: 20px !important; }
+  .parent-center .rest-screen > svg { max-height: 40dvh; max-width: 90%; }
+}
+@media (max-height: 430px) {
+  .parent-gate .gate-card { padding: 12px 22px !important; }
+  .gate-card > div:first-of-type { display: none !important; }
+  .gate-card > p, .gate-card > div:nth-of-type(2) { margin-bottom: 8px !important; }
+  .gate-card > div:nth-of-type(2) { font-size: 24px !important; padding: 6px !important; }
+  .gate-card > div:last-child { grid-template-columns: repeat(4,1fr) !important; }
+}

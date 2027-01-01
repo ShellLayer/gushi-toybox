@@ -1,4 +1,4 @@
-import type { EyeCareSettings, FreeBoard, PlacedSticker, PoemId, ProgressState, StickerId } from '../types';
+import type { EyeCareSettings, FreeBoard, PlacedSticker, PoemId, ProgressState, PuzzleProgress, StickerId } from '../types';
 import { POEMS, STICKERS } from '../data/poems';
 
 const STORAGE_KEY = 'gushi_toybox_v1';
@@ -7,6 +7,8 @@ let volatileProgress: ProgressState | null = null;
 
 const DEFAULT_PROGRESS: ProgressState = {
   completedPoems: [],
+  bookmarks: {},
+  puzzles: {},
   unlockedStickers: [],
   placedStickers: [],
   freeBoard: { paper: 'jiangnan', pieces: [], revision: '' },
@@ -62,6 +64,68 @@ function restoreAlbum(saved: Partial<ProgressState>) {
   return { unlockedStickers, placedStickers };
 }
 
+export function isTemporaryProgress() { return volatileProgress !== null; }
+
+function count(value: unknown) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
+function restoreLearning(saved: Partial<ProgressState>) {
+  const bookmarks: ProgressState['bookmarks'] = {};
+  const puzzles: ProgressState['puzzles'] = {};
+  for (const poem of Object.values(POEMS)) {
+    const mark = saved.bookmarks?.[poem.id];
+    // The step after the final reading opens the flower without starting a recording.
+    if (mark && count(mark.step) && mark.step <= poem.lines.length + 1) {
+      bookmarks[poem.id] = { step: mark.step, time: count(mark.time) };
+    }
+    const game = saved.puzzles?.[poem.id];
+    if (!game) continue;
+    const length = poem.rewardStickers.length;
+    puzzles[poem.id] = {
+      level: game.level === 'line' ? 'line' : 'word',
+      next: count(game.next) < length ? count(game.next) : 0,
+      help: Array.isArray(game.help) ? [...new Set(game.help.filter(i => Number.isInteger(i) && i >= 0 && i < length))] : [],
+      rounds: count(game.rounds), reviewOn: count(game.reviewOn), interval: Math.min(30, count(game.interval)),
+    };
+  }
+  return { bookmarks, puzzles };
+}
+
+// Use local calendar days, including across daylight-saving changes.
+export function today() {
+  const date = new Date();
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+}
+
+export function saveStep(id: PoemId, step: number) {
+  return changeProgress(prev => {
+    const bookmarks = { ...prev.bookmarks };
+    if (step) bookmarks[id] = { step, time: Date.now() };
+    else delete bookmarks[id];
+    return { ...prev, bookmarks };
+  });
+}
+
+export function savePuzzle(id: PoemId, round: Pick<PuzzleProgress, 'next' | 'help' | 'level'>, finished = false) {
+  return changeProgress(prev => {
+    const old = prev.puzzles[id];
+    const game: PuzzleProgress = {
+      ...round, rounds: old?.rounds ?? 0, reviewOn: old?.reviewOn ?? 0, interval: old?.interval ?? 0,
+    };
+    if (finished) {
+      game.rounds++;
+      game.next = 0;
+      // Multiple replays on the same day shouldn't postpone the next review.
+      if (round.help.length || !game.reviewOn || game.reviewOn <= today()) {
+        game.interval = round.help.length ? 1 : game.interval === 0 ? 1 : game.interval < 3 ? 3 : 7;
+        game.reviewOn = today() + game.interval;
+      }
+    }
+    return { ...prev, puzzles: { ...prev.puzzles, [id]: game } };
+  });
+}
+
 export function loadProgress(): ProgressState {
   if (volatileProgress) return volatileProgress;
   try {
@@ -69,15 +133,17 @@ export function loadProgress(): ProgressState {
     if (!raw) return structuredClone(DEFAULT_PROGRESS);
     const parsed = JSON.parse(raw) as Partial<ProgressState>;
     return {
-      completedPoems: Array.isArray(parsed.completedPoems) ? parsed.completedPoems : [],
+      ...restoreLearning(parsed),
+      completedPoems: Array.isArray(parsed.completedPoems) ? [...new Set(parsed.completedPoems.filter(
+        id => typeof id === 'string' && Object.hasOwn(POEMS, id)))] : [],
       ...restoreAlbum(parsed),
       freeBoard: restoreBoard(parsed.freeBoard),
-      flowerCount: typeof parsed.flowerCount === 'number' ? parsed.flowerCount : 0,
+      flowerCount: count(parsed.flowerCount),
       practisedReadings: Array.isArray(parsed.practisedReadings)
         ? parsed.practisedReadings.filter((id): id is string => typeof id === 'string') : [],
       settings: {
         limitMinutes:
-          typeof parsed.settings?.limitMinutes === 'number'
+          typeof parsed.settings?.limitMinutes === 'number' && parsed.settings.limitMinutes >= 0 && Number.isFinite(parsed.settings.limitMinutes)
             ? parsed.settings.limitMinutes
             : DEFAULT_PROGRESS.settings.limitMinutes,
         bgmEnabled:
@@ -137,7 +203,13 @@ export function changeProgress(update: (current: ProgressState) => ProgressState
     window.dispatchEvent(new Event(CHANGED));
     return next;
   };
-  if (navigator.locks) return navigator.locks.request(STORAGE_KEY, write);
+  if (navigator.locks) {
+    let started = false;
+    return navigator.locks.request(STORAGE_KEY, () => { started = true; return write(); }).catch(error => {
+      if (started) throw error;
+      return write();
+    });
+  }
   if (typeof indexedDB !== 'undefined') return withDatabaseLock(write);
   return Promise.resolve(write());
 }
@@ -163,8 +235,10 @@ export function recordPoemCompletion(
     }
   }
 
+  const bookmarks = { ...prev.bookmarks };
+  delete bookmarks[poemId];
   const next: ProgressState = {
-    ...prev,
+    ...prev, bookmarks,
     completedPoems: Array.from(completedSet),
     unlockedStickers: Array.from(unlockedSet),
     placedStickers: nextPlaced,
@@ -208,4 +282,52 @@ export function updatePlacedStickers(
 export function resetProgress(prev: ProgressState, scope: 'stickers' | 'all'): ProgressState {
   if (scope === 'stickers') return { ...prev, unlockedStickers: [], placedStickers: [], freeBoard: structuredClone(DEFAULT_PROGRESS.freeBoard) };
   return { ...structuredClone(DEFAULT_PROGRESS), settings: { ...prev.settings } };
+}
+
+type LearningCopy = Omit<ProgressState, 'settings'>;
+const BACKUP_FORMAT = 'gushi-learning-1';
+
+export function exportLearning(progress: ProgressState) {
+  const { bookmarks, puzzles, completedPoems, unlockedStickers, placedStickers, freeBoard, flowerCount, practisedReadings } = progress;
+  const data: LearningCopy = { bookmarks, puzzles, completedPoems, unlockedStickers, placedStickers, freeBoard, flowerCount, practisedReadings };
+  return JSON.stringify({ format: BACKUP_FORMAT, data });
+}
+
+// Read only the fields the game uses. Never use a backup to change recording,
+// sound or eye-care settings, or to preload any user-supplied URLs.
+export function readLearningCopy(text: string, entries: Set<string>): LearningCopy {
+  const file = JSON.parse(text);
+  const saved = file?.data as LearningCopy;
+  if (file?.format !== BACKUP_FORMAT || !saved
+    || !Array.isArray(saved.completedPoems) || !Array.isArray(saved.unlockedStickers)
+    || !Array.isArray(saved.practisedReadings) || !Array.isArray(saved.placedStickers)
+    || !Array.isArray(saved.freeBoard?.pieces) || typeof saved.freeBoard.paper !== 'string'
+    || !Object.hasOwn(POEMS, saved.freeBoard.paper) || saved.flowerCount !== count(saved.flowerCount)
+    || !saved.bookmarks || !saved.puzzles || typeof saved.bookmarks !== 'object' || typeof saved.puzzles !== 'object'
+    || saved.completedPoems.some(id => typeof id !== 'string' || !Object.hasOwn(POEMS, id))
+    || saved.unlockedStickers.some(id => typeof id !== 'string' || !Object.hasOwn(STICKERS, id))
+    || saved.practisedReadings.some(id => !entries.has(id))) throw Error('Unrecognized progress');
+  function positions(items: PlacedSticker[], width: number, height: number) {
+    const ids = new Set<string>();
+    if (items.length > BOARD_LIMIT) throw Error('Too many stickers');
+    return items.map(({ instanceId, stickerId, x, y }) => {
+      if (typeof instanceId !== 'string' || !instanceId || ids.has(instanceId)
+        || typeof stickerId !== 'string' || !Object.hasOwn(STICKERS, stickerId)
+        || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > width || y > height) {
+        throw Error('Invalid sticker');
+      }
+      ids.add(instanceId);
+      return { instanceId, stickerId, x, y, scale: 1 };
+    });
+  }
+  const placedStickers = positions(saved.placedStickers, 1000, 625);
+  const board = positions(saved.freeBoard.pieces, 100, 100);
+  return {
+    ...restoreLearning(saved),
+    ...restoreAlbum({ unlockedStickers: saved.unlockedStickers, placedStickers }),
+    completedPoems: [...new Set(saved.completedPoems)],
+    practisedReadings: [...new Set(saved.practisedReadings)],
+    freeBoard: { paper: saved.freeBoard.paper, pieces: board, revision: 'import-' + Date.now() },
+    flowerCount: saved.flowerCount,
+  };
 }

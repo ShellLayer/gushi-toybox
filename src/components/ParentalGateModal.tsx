@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Modal } from './Modal';
 import { Lock, X } from 'lucide-react';
 
 interface ParentalGateModalProps {
@@ -27,22 +28,24 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
   }, []);
 
   const [shake, setShake] = useState(false);
+  const [wrong, setWrong] = useState(false);
 
   const handlePick = (val: number) => {
     if (val === challenge.answer) {
       onPass();
     } else {
+      setWrong(true);
       setShake(true);
       window.setTimeout(() => setShake(false), 380);
     }
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={title}>
+    <Modal title={title} onClose={onCancel} className="parent-gate">
       <div
-        className="paper-card"
+        className="paper-card gate-card"
         style={{
-          width: 'min(420px, 90%)',
+          width: 'min(420px, 100%)',
           padding: '24px 26px',
           textAlign: 'center',
           position: 'relative',
@@ -59,8 +62,8 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
             position: 'absolute',
             top: 14,
             right: 14,
-            width: 38,
-            height: 38,
+            width: 44,
+            height: 44,
             background: '#F2E7CF',
             color: '#6E5F52',
             boxShadow: 'none',
@@ -86,8 +89,8 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
         </div>
 
         <h3 style={{ margin: '0 0 6px', fontSize: 20, color: '#4A3E35' }}>{title}</h3>
-        <p style={{ margin: '0 0 18px', fontSize: 14, color: '#85776A' }}>
-          请算出下面这道算术题进入家长功能
+        <p role="status" style={{ margin: '0 0 18px', fontSize: 14, color: '#705743' }}>
+          {wrong ? '答案不对，请家长再试一次。' : '请家长算出答案，进入家长功能'}
         </p>
 
         <div
@@ -125,6 +128,6 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
           ))}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

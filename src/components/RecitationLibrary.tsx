@@ -1,3 +1,4 @@
+import { ReadingSpeed } from './ReadingSpeed';
 import { classroomMuted, requestClassroomSound } from '../classroom';
 import { verseInRecording } from '../audio/poemTiming';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
@@ -35,15 +36,25 @@ const searchable = (text: string) => text.replace(/[\s，。！？、；：“�
 export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise }: Props) {
   const params = new URLSearchParams(window.location.search);
   const term = params.get('term') === '下' ? '下' : '上';
-  const [kind, setKind] = useState<'全部' | LibraryEntry['kind']>('全部');
-  const [query, setQuery] = useState('');
+  const last = history.state?.libraryFilters;
+  const [kind, setKind] = useState<'全部' | LibraryEntry['kind']>(last?.kind ?? '全部');
+  const [query, setQuery] = useState<string>(last?.query ?? '');
+  const [allBooks, setAllBooks] = useState<boolean>(last?.allBooks ?? false);
+  const [filter, setFilter] = useState<'进度不限' | '未练习' | '已练习'>(last?.filter ?? '进度不限');
+  const [rate, setRate] = useState(1);
   const key = params.get('entry');
+  useEffect(() => {
+    history.replaceState({ ...history.state, libraryFilters: { query, kind, allBooks, filter } }, '');
+  }, [query, kind, allBooks, filter, key]);
   const [lastEntry, setLastEntry] = useState(key);
   const [shelfPlaying, setShelfPlaying] = useState(false);
   const valid = LIBRARY.filter(item => item.grade === grade && item.term === term);
   const search = searchable(query);
-  const list = valid.filter(item => (kind === '全部' || item.kind === kind)
-    && (!search || [item.title, item.location, item.scope ?? '', readingLines(item).join('')]
+  const pool = allBooks ? LIBRARY : valid;
+  const practiceCount = pool.filter(item => practised.includes(entryKey(item))).length;
+  const list = pool.filter(item => (kind === '全部' || item.kind === kind)
+    && (filter === '进度不限' || practised.includes(entryKey(item)) === (filter === '已练习'))
+    && (!search || [item.title, item.location, item.gameId ? POEMS[item.gameId].dynastyAuthor : '', item.scope ?? '', readingLines(item).join('')]
       .some(field => searchable(field).includes(search))));
   const requested = valid.find(item => entryKey(item) === key);
   const openDetail = !!requested;
@@ -55,7 +66,7 @@ export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise
   const firstAudio = list.find(item => recording(item).type === 'official') ?? list.find(item => item.audioSrc || readingLines(item).length) ?? list[0];
   const [audioRevision, setAudioRevision] = useState(0);
   // A shelf tap can select a passage and start the correct recording within one iOS user gesture.
-  const shelfKeys = valid.filter(item => item.passage).flatMap(item => [fileKeyFor(item), passageKeyFor(item)]);
+  const shelfKeys = (allBooks ? [selected, firstAudio].filter(Boolean) : valid).filter(item => item.passage).flatMap(item => [fileKeyFor(item), passageKeyFor(item)]);
   if (firstAudio) shelfKeys.push(fileKeyFor(firstAudio));
   const shelfFiles = useDeviceRecordings(shelfKeys, audioRevision);
   const otherFiles = useDeviceRecordings(selected && !shelfKeys.includes(fileKeyFor(selected)) ? [fileKeyFor(selected)] : [], audioRevision);
@@ -83,7 +94,7 @@ export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise
     pendingPlay.current = null;
     const id = entryKey(item);
     setLastEntry(id);
-    navigate({ term: item.term, entry: id }, openDetail ? 'replace' : 'push');
+    navigate({ grade: String(item.grade), term: item.term, entry: id }, openDetail ? 'replace' : 'push');
     requestAnimationFrame(() => { detailRef.current?.scrollTo(0, 0); detailRef.current?.focus({ preventScroll: true }); });
   }
   function selectAndPlay(item: LibraryEntry) {
@@ -101,32 +112,40 @@ export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise
     <header className="rec-header">
       <button type="button" onClick={onHome}><ArrowLeft size={17} />回首页</button>
       <h1><BookOpen size={24} />课本诵读</h1>
-      <span>{BOOK_GRADES[grade]}{term}册</span>
+      <span>{allBooks ? '全部八册' : BOOK_GRADES[grade] + term + '册'}<small>已练 {practiceCount} / {pool.length}</small></span>
     </header>
     <div className="rec-columns">
       <section className="rec-index" aria-label="诵读目录">
         <div className="rec-controls">
-          <label>年级<select aria-label="年级" value={grade} onChange={event => { setQuery(''); setKind('全部'); reset(term, Number(event.target.value) as BookGrade); }}>
+          <label>年级<select aria-label="年级" value={grade} onChange={event => { setQuery(''); setKind('全部'); setAllBooks(false); setFilter('进度不限'); reset(term, Number(event.target.value) as BookGrade); }}>
             {GRADES.map(g => <option key={g} value={g}>{BOOK_GRADES[g]}</option>)}
           </select></label>
-          <div className="rec-terms" role="group" aria-label="选择分册">{(['上', '下'] as const).map(t => <button type="button" key={t} aria-pressed={t === term}
-            onClick={() => { setQuery(''); setKind('全部'); reset(t); }}>{t}册</button>)}</div>
-          <label className="rec-search"><Search size={16}/><input type="search" aria-label="在本册找篇目" placeholder="搜篇名、诗句" value={query}
+          <div className="rec-terms" role="group" aria-label="选择分册">{(['上', '下'] as const).map(t => <button type="button" key={t} aria-pressed={!allBooks && t === term}
+            onClick={() => { setQuery(''); setKind('全部'); setAllBooks(false); setFilter('进度不限'); reset(t); }}>{t}册</button>)}</div>
+          <button className="rec-every" type="button" aria-pressed={allBooks}
+            onClick={() => { setAllBooks(!allBooks); reset(term); }}>全部八册</button>
+          <label className="rec-search"><Search size={16}/><input type="search" aria-label={allBooks ? '在全部八册找篇目' : '在本册找篇目'} placeholder="搜篇名、诗句或作者" value={query}
             onChange={event => { setQuery(event.target.value); reset(term); }} /></label>
         </div>
         <div className="rec-kinds" role="group" aria-label="按内容筛选">{(['全部', ...ENTRY_KINDS] as const).map(k =>
           <button type="button" key={k} aria-pressed={kind === k} onClick={() => { setKind(k); reset(term); }}>{k}</button>)}</div>
+        <div className="rec-filters">
+          <select aria-label="按练习进度筛选" value={filter} onChange={e => { setFilter(e.target.value as typeof filter); reset(term); }}>
+            <option>进度不限</option><option>未练习</option><option>已练习</option>
+          </select>
+          <span role="status">{list.length} 篇</span>
         {classroomMuted && <button type="button" className="rec-start" onClick={requestClassroomSound}><Volume2 size={18} />开启声音</button>}
         {!classroomMuted && firstAudio && <button type="button" className="rec-start" disabled={!shelfFiles} onClick={() => selectAndPlay(firstAudio)}>
           <Headphones size={18}/>从这里开始听</button>}
-        <div className="rec-list" aria-label="本册篇目" ref={indexRef}>
+        </div>
+        <div className="rec-list" aria-label={allBooks ? '全部篇目' : '本册篇目'} ref={indexRef}>
           {list.map(item => {
             const playing = item === selected && shelfPlaying;
             return <div className="rec-row" key={entryKey(item)}>
             <button type="button" className="rec-title" aria-current={item === selected ? 'true' : undefined}
               onClick={() => !classroomMuted && item.passage?.ranges?.length ? selectAndPlay(item) : select(item)}>
               {item.gameId && <img src={coverUrl(item.gameId)} alt="" loading="lazy" />}
-              <span><strong>{item.title}</strong><small>{item.location}</small></span>
+              <span><strong>{item.title}</strong><small>{allBooks && BOOK_GRADES[item.grade] + item.term + '册 · '}{item.location}</small></span>
               {practised.includes(entryKey(item)) ? <Check size={17} aria-label="已练习" /> : <ChevronRight size={16}/>}
             </button>
             {!classroomMuted && <button type="button" className="rec-listen" onClick={() => selectAndPlay(item)} data-playing={playing || undefined}
@@ -135,12 +154,14 @@ export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise
             </button>}
           </div>;
           })}
-          {list.length === 0 && <p>本册没有匹配的篇目。可以换个词或选“全部”。</p>}
+          {list.length === 0 && <div className="rec-empty"><p>没有找到匹配的篇目。</p>
+            {!allBooks && <button type="button" onClick={() => { setAllBooks(true); reset(term); }}>在全部八册找</button>}
+            <button type="button" onClick={() => { setQuery(''); setKind('全部'); setFilter('进度不限'); reset(term); }}>清除筛选</button></div>}
         </div>
       </section>
       <section className="rec-detail" ref={detailRef} tabIndex={-1} aria-label="诵读练习">
         {selected && <StudyCard key={entryKey(selected) + (openDetail ? '/entry' : '/preview')} item={selected}
-          playRef={playRef} onShelfPlaying={setShelfPlaying} practised={practised.includes(entryKey(selected))}
+          playRef={playRef} onShelfPlaying={setShelfPlaying} rate={rate} setRate={setRate} practised={practised.includes(entryKey(selected))}
           device={selectedDevice} localPassage={shelfFiles?.get(passageKeyFor(selected))} onAudioChange={() => setAudioRevision(n => n + 1)}
           onPractise={() => onPractise(entryKey(selected), !practised.includes(entryKey(selected)))} onGame={onGame}
           onList={() => navigate({ entry: null }, 'up')}
@@ -152,6 +173,7 @@ export function RecitationLibrary({ grade, onHome, onGame, practised, onPractise
 }
 
 type CardProps = {
+  rate: number; setRate: (value: number) => void;
   playRef: RefObject<HTMLButtonElement | null>;
   onShelfPlaying: (playing: boolean) => void;
   device?: DeviceRecording; localPassage?: DeviceRecording; onAudioChange: () => void;
@@ -162,7 +184,7 @@ type CardProps = {
 type ListenMode = 'full' | 'passage' | number;
 type ListeningTrack = ReadingClip & { backup?: ReadingClip };
 
-function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onList, onGame, onPrevious, onNext, device, localPassage, onAudioChange }: CardProps) {
+function StudyCard({ item, rate, setRate, playRef, onShelfPlaying, practised, onPractise, onList, onGame, onPrevious, onNext, device, localPassage, onAudioChange }: CardProps) {
   const [playing, setPlaying] = useState<ListenMode | null>(null);
   const [failure, setFailure] = useState<ReadingFailure | null>(null);
   const [loading, setLoading] = useState<'initial' | 'retry' | null>(null);
@@ -170,7 +192,8 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
   const [activeVerse, setActiveVerse] = useState(-1);
   const [revealed, setRevealed] = useState<number | null>(null);
   const [fileMessage, setFileMessage] = useState('');
-  const [useAuxiliary, setUseAuxiliary] = useState(false);
+  const [useAuxiliary, setUseAuxiliary] = useState(() =>
+    (!navigator.onLine || !!item.preferPractice) && !item.passage && ['official', 'supplement'].includes(recording(item).type));
   const fileKey = `reading/${entryKey(item)}` as const;
   const passageKey = `${fileKey}/passage` as const;
   const options = useRef<HTMLDetailsElement>(null);
@@ -180,6 +203,8 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
   const pausePreview = useRef<() => void>(() => {});
   const position = useRef<{ mode: ListenMode; index: number; time: number; backup: boolean } | null>(null);
   const request = useRef(0);
+  const currentRate = useRef(rate);
+  useEffect(() => { currentRate.current = rate; }, [rate]);
   const lines = readingLines(item);
   const primary = recording(item);
   const ownAudio = device?.url;
@@ -205,7 +230,22 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
   const page = game?.readingUrl ?? item.audioPage;
   const listenLabel = { own: '听本机配音', official: item.passage ? '听整课示范' : '听示范朗读', supplement: '听整课范读', practice: '听辅助朗读', guide: '听跟读提示' }[clip.type];
 
-  useEffect(() => () => { ++request.current; voiceManager.stopSpeech(); }, []);
+  useEffect(() => {
+    const pause = () => {
+      if (!document.hidden) return;
+      ++request.current;
+      pausePreview.current();
+      voiceManager.stopSpeech();
+      setPlaying(null);
+      setLoading(null);
+    };
+    document.addEventListener('visibilitychange', pause);
+    return () => {
+      document.removeEventListener('visibilitychange', pause);
+      ++request.current;
+      voiceManager.stopSpeech();
+    };
+  }, []);
   useEffect(() => {
     if (classroomMuted) {
       repeatPassage.current = false;
@@ -237,7 +277,7 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
       setFileMessage('这台设备暂时无法保存配音，请检查浏览器存储空间。');
     }
   }
-  async function listen(mode: ListenMode, tracks: ListeningTrack[]) {
+  async function listen(mode: ListenMode, tracks: ListeningTrack[], fresh = false) {
     pausePreview.current();
     if (!tracks.length) {
       stop();
@@ -250,7 +290,7 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
     }
     setRecordingVersion(version => version + 1);
     const ticket = ++request.current;
-    if (playing === mode) {
+    if (!fresh && playing === mode) {
       voiceManager.stopSpeech();
       setPlaying(null);
       setLoading(null);
@@ -272,7 +312,7 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
       const start = resumeTime ?? track.start;
       resumeTime = undefined;
       position.current = { mode, index, time: start, backup: useBackup };
-      const result = await voiceManager.listenToTextbook({ ...track, start }, (now, duration) => {
+      const result = await voiceManager.listenToTextbook({ ...track, start, rate: ownAudio || localPassage?.url ? 1 : currentRate.current }, (now, duration) => {
         if (ticket !== request.current) return;
         position.current = { mode, index, time: now, backup: useBackup };
         if (mode === 'full' && game) {
@@ -301,13 +341,13 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
     setActiveVerse(-1);
   }
   return <>
-    <button type="button" className="rec-list-back" onClick={onList}><List size={17}/>返回本册目录</button>
+    <button type="button" className="rec-list-back" onClick={onList}><List size={17}/>返回目录</button>
     <div className="rec-art" style={{ backgroundImage: `url("${game ? coverUrl(game.id) : artworkUrl('home')}")` }} aria-hidden="true"/>
-    <p className="rec-location">{item.kind} · {item.location}</p>
+    <p className="rec-location">{BOOK_GRADES[item.grade]}{item.term}册 · {item.kind} · {item.location}</p>
     <h2 data-heading={!!game && playing === 'full' && activeVerse === -1}>{item.title}</h2>
     {game && <small className="rec-author">{game.dynastyAuthor}</small>}
     {item.scope && revealed === null && <p className="rec-scope">{item.scope}</p>}
-    {item.editionNote && <p className="rec-source-type">{item.editionNote}</p>}
+    {item.editionNote && revealed === null && <p className="rec-source-type">{item.editionNote}</p>}
     <div className="rec-actions rec-playback">
       {classroomMuted ? <button type="button" onClick={requestClassroomSound}><Volume2 size={18} />开启声音</button> : <>
       {item.passage && <button type="button" className="rec-play" ref={playRef} disabled={!device || !localPassage} onClick={() => void listen('passage', passage)}>
@@ -320,21 +360,23 @@ function StudyCard({ item, playRef, onShelfPlaying, practised, onPractise, onLis
       }}>
         <Eye size={17}/>{revealed === null ? '遮住文字背一背' : '看全文'}</button>}
     </div>
+    {!classroomMuted && <div className="rec-options">
+      {!ownAudio && !localPassage?.url && <ReadingSpeed rate={rate} setRate={setRate} />}
+      {(clip.type === 'official' || clip.type === 'supplement') && <button type="button" onClick={() => {
+        stop();
+        setUseAuxiliary(true);
+        void listen('full', [auxiliaryClip(item)], true);
+      }}>{lines.length ? '听备用朗读' : '听跟读提示'}</button>}
+      {useAuxiliary && !ownAudio && <button type="button" onClick={() => { stop(); setUseAuxiliary(false); }}>
+        {item.preferPractice ? '切换到示范录音' : '返回示范录音'}
+      </button>}
+    </div>}
     {item.passage && <p className="rec-source-type">{item.passage.label} · {localPassage?.url || device?.range
       ? '本机段落录音' : item.passage.credit ?? (item.readingProvider ? `人教版同步范读 · ${item.readingProvider}` : passage.length ? '教材示范录音' : '请在下方录下这几段、导入配音，或从本机整课录音选段。')}
       {!classroomMuted && passage.length > 0 && <label className="rec-loop"><input type="checkbox" onChange={e => { repeatPassage.current = e.target.checked; }}/>循环这一段</label>}</p>}
     {loading && <p className="rec-source-type" role="status">{loading === 'retry' ? '正在重新连接录音…' : '正在加载录音…'}</p>}
     {backupNotice && <p className="rec-source-type" role="status">{backupNotice}</p>}
     {failure && <p className="rec-error" role="status">{readingFailureMessage(failure)}。{page ? '也可以打开原录音页。' : ''}</p>}
-    {(clip.type === 'official' || clip.type === 'supplement') && failure && <button type="button" onClick={() => {
-      stop();
-      setUseAuxiliary(true);
-      void listen('full', [auxiliaryClip(item)]);
-    }}><Headphones size={17}/>{lines.length ? '听备用朗读' : '听跟读提示'}</button>}
-    {useAuxiliary && <button type="button" onClick={() => {
-      stop();
-      setUseAuxiliary(false);
-    }}>返回示范录音</button>}
     {clip.type === 'practice' && <small className="rec-source-type">普通话合成辅助朗读</small>}
     {clip.type === 'guide' && <small className="rec-source-type">这段提示说明读哪一段。可对照教材原文跟家人读，或选用本机教材配音。</small>}
     {lines.length > 0 ? <div className="rec-lines" aria-label="诵读正文" ref={textRef}>
@@ -411,7 +453,17 @@ function PassageRecorder({ label, onStart, onSave }: {
   const recording = useRef<MicSession | null>(null);
   const [state, setState] = useState<'idle' | 'waiting' | 'recording' | 'saving'>('idle');
   const [notice, setNotice] = useState('');
-  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    const away = () => {
+      if (!document.hidden || !controller.current || controller.current.signal.aborted) return;
+      controller.current.abort();
+      recording.current = null;
+      setState('idle');
+      setNotice('已停止录音，未保存的内容已丢弃。');
+    };
+    document.addEventListener('visibilitychange', away);
+    return () => { document.removeEventListener('visibilitychange', away); controller.current?.abort(); };
+  }, []);
   async function toggle() {
     if (state === 'saving') return;
     if (state === 'waiting') {
@@ -424,6 +476,7 @@ function PassageRecorder({ label, onStart, onSave }: {
       setState('saving');
       const blob = await recording.current?.stop();
       if (signal?.aborted) return;
+      controller.current = null;
       if (blob) await onSave(blob);
       else setNotice('没有录到声音，可以再试一次。');
       if (!signal?.aborted) setState('idle');

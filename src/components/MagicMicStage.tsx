@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Gift, Hand, Home, Mic, Sparkles, Square, Volume2 } from 'lucide-react';
+import { Check, Gift, Hand, Home, Mic, RotateCcw, Sparkles, Square, Volume2 } from 'lucide-react';
 import { playRecordedAudio, startMicSession, type MicSession } from '../audio/micController';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
@@ -16,11 +16,12 @@ interface MagicMicStageProps {
   poemId: PoemId;
   onFinishMic: () => void;
   onBackHome: () => void;
+  onRestart: () => void;
 }
 
 type Playback = 'example' | 'own' | 'fun';
 
-export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStageProps) {
+export function MagicMicStage({ poemId, onFinishMic, onBackHome, onRestart }: MagicMicStageProps) {
   const poem = POEMS[poemId];
   const particles = useRef<ParticleCanvasHandle>(null);
   const mic = useRef<MicSession | null>(null);
@@ -28,6 +29,8 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
   const playback = useRef<{ kind: Playback; controller: AbortController } | null>(null);
   const [playing, setPlaying] = useState<Playback | null>(null);
   const [listening, setListening] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const [notice, setNotice] = useState('');
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [bloom, setBloom] = useState(0);
   const [energy, setEnergy] = useState(0);
@@ -57,6 +60,9 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
     const recording = mic.current?.stop();
     mic.current = null;
     micRequest.current?.abort();
+    micRequest.current = null;
+    setRequesting(false);
+    setListening(false);
     void recording?.then(blob => { if (blob) setRecordedBlob(blob); });
 
     soundEngine.playCelebration();
@@ -87,42 +93,65 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
     }
   }
 
-  async function listen() {
-    if (classroomMuted || document.hidden || finishedRef.current || playback.current) return;
-    lastSample.current = 0;
-    quietSince.current = 0;
+  function closeMic() {
+    micRequest.current?.abort();
+    micRequest.current = null;
+    mic.current = null;
+    setRequesting(false);
+    setListening(false);
+    setEnergy(0);
+  }
+
+  function resumeMic() {
+    if (document.hidden || playback.current || finishedRef.current) return;
+    quietSince.current = lastSample.current = 0;
+    mic.current?.setPaused?.(false);
+  }
+
+  async function enableMic() {
+    if (classroomMuted || document.hidden || finishedRef.current) return;
+    if (listening) { completeBloom(); return; }
     if (micRequest.current) {
-      mic.current?.setPaused?.(false);
+      closeMic();
+      setNotice('麦克风已关闭，点荷花也能继续。');
       return;
     }
+    soundEngine.unlockAudio();
+    stopPlayback();
+    setNotice('');
+    setRequesting(true);
+    quietSince.current = lastSample.current = 0;
     const request = micRequest.current = new AbortController();
     const session = await startMicSession(hearVoice, request.signal);
     if (request.signal.aborted) return;
+    setRequesting(false);
+    if (!session.supported || document.hidden) {
+      closeMic();
+      setNotice('麦克风没能打开，点荷花也能领贴纸。');
+      return;
+    }
     mic.current = session;
-    // Permission might have arrived after the child started listening to the example.
-    session.setPaused?.(!!playback.current || document.hidden);
-    setListening(session.supported);
+    session.setPaused?.(!!playback.current);
+    setListening(true);
+    if (!session.recordable) setNotice('可以用声音让花开，这台设备暂时无法回放。');
   }
 
   useEffect(() => {
-    let active = true;
     if (classroomMuted) {
-      setEnergy(0);
-      setListening(false);
+      setRecordedBlob(null);
+      closeMic();
       setPlaying(null);
-    } else if (!finishedRef.current) {
-      void voiceManager.speak('mic_invite').then(() => { if (active) void listen(); });
-    }
+    } else if (!finishedRef.current && !document.hidden) void voiceManager.speak('mic_invite');
     const onVisibility = () => {
-      if (document.hidden) {
-        stopPlayback();
-        mic.current?.setPaused?.(true);
-        setEnergy(0);
-      } else void listen();
+      if (!document.hidden) return;
+      stopPlayback();
+      if (micRequest.current) {
+        closeMic();
+        setNotice('已关闭麦克风。想再录一次，请点“开麦跟读”。');
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      active = false;
       document.removeEventListener('visibilitychange', onVisibility);
       micRequest.current?.abort();
       micRequest.current = null;
@@ -138,7 +167,7 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
     const stopping = playback.current?.kind === kind;
     stopPlayback();
     if (stopping) {
-      void listen();
+      resumeMic();
       return;
     }
     const controller = new AbortController();
@@ -153,7 +182,7 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
       if (playback.current?.controller === controller && !controller.signal.aborted) {
         playback.current = null;
         setPlaying(null);
-        void listen();
+        resumeMic();
       }
     }
   }
@@ -176,11 +205,15 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
 
   const example = playing === 'example';
   const full = bloom >= 100;
-  const caption = full ? '读完啦' : listening && !example ? '读给荷花听，或拍拍花朵' : '拍拍荷花，让它盛开';
+  const caption = full ? '读完啦' : listening && !example ? '拍花助力' : '拍拍荷花';
   return (
     <div className="mic-stage" style={{ backgroundImage: `linear-gradient(#fff6e52b,#fff9e65c), url("${artworkUrl(poemId)}")` }}>
       <header className="mic-toolbar">
-        <button className="poem-tool" type="button" aria-label={inClassroom ? '回教室' : '返回选诗'} onClick={onBackHome}><Home /></button>
+        <div className="poem-ways">
+          <button className="poem-tool" type="button" aria-label={inClassroom ? '回教室' : '返回选诗'} onClick={onBackHome}><Home /></button>
+          {!listening && !requesting && !finished && <button className="poem-tool" type="button"
+            aria-label="从头玩这首诗" title="从头玩" onClick={onRestart}><RotateCcw /></button>}
+        </div>
         <div className="mic-heading">
           <h2>{poem.title}<span className="mic-heading__activity"> · 跟读魔法花</span></h2>
           <PoemVerses poem={poem} />
@@ -195,7 +228,7 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
         <button className="mic-flower" type="button" onClick={tapLotus}
           onPointerDown={event => { pressedFlower.current = event.currentTarget; }}
           onPointerCancel={() => { pressedFlower.current = null; }} aria-label={full ? '荷花已盛开' : '拍拍荷花'}
-          disabled={finished}>
+          aria-describedby="flower-progress" disabled={finished}>
           <svg viewBox="0 0 360 320" aria-hidden="true">
             <circle cx="180" cy="160" r={111 + energy * 20} fill="#fff4c9" fillOpacity={0.36 + energy * 0.35} />
             <circle className="mic-ring" cx="180" cy="160" r="128" stroke="#fffbea" />
@@ -207,16 +240,26 @@ export function MagicMicStage({ poemId, onFinishMic, onBackHome }: MagicMicStage
             <PaintedMotif id="lotus_flower" x={112 - bloom * .32} y={98 - bloom * .62} width={136 + bloom * .64} />
           </svg>
         </button>
+        <span id="flower-progress" className="mic-progress" role="progressbar" aria-label="花开进度" aria-valuenow={Math.floor(bloom)}>
+          {Math.floor(bloom)}%
+        </span>
       </div>
 
       <div className="mic-actions">
-        {!finished ? (
+        {!finished ? <>
+          {!classroomMuted && <div className="mic-notice" role="status">{requesting ? '请允许使用麦克风，或直接拍花'
+            : notice || (listening ? (example ? '示范中，录音已暂停' : '正在录音，读给荷花听吧！')
+              : '跟读可回放，离开即清除。也可以直接拍花。')}</div>}
+          {!classroomMuted && <button type="button" onClick={() => void enableMic()} className="toy-btn mic-enable"
+            aria-pressed={listening || requesting}>
+            {listening || requesting ? <Square /> : <Mic />}{requesting ? '取消等待' : listening ? '我读完了' : '开麦跟读'}
+          </button>}
           <button type="button" onClick={tapLotus} className="toy-btn mic-bloom"
             onPointerDown={event => { pressedFlower.current = event.currentTarget; }}
             onPointerCancel={() => { pressedFlower.current = null; }}>
-            {full ? <Check /> : listening && !example ? <Mic /> : <Hand />}<span>{caption}</span>
+            {full ? <Check /> : <Hand />}<span>{caption}</span>
           </button>
-        ) : (
+        </> : (
           <>
             {recordedBlob && !classroomMuted && (
               <>

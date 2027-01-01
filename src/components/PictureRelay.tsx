@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Ear, Hand, Play, RotateCcw, Square, Volume2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Ear, LayoutGrid, SkipForward, Hand, Play, RotateCcw, Square, Volume2 } from 'lucide-react';
+import { PoemPicker } from './play/PlayShell';
 import { classroomMuted } from '../classroom';
 import { soundEngine } from '../audio/soundEngine';
 import { voiceManager } from '../audio/voiceManager';
@@ -15,6 +16,7 @@ interface Props {
   usingBackup: boolean;
   onSelect: (id: PoemId) => void;
   onPlay: () => void;
+  onPuzzle: () => void;
   onBack: () => void;
 }
 
@@ -26,10 +28,11 @@ export function PictureRelay(props: Props) {
   return <RelayPoem key={props.poem.id} {...props} level={level} setLevel={setLevel} />;
 }
 
-function RelayPoem({ poem, usingBackup, onSelect, onPlay, onBack, level, setLevel }:
+function RelayPoem({ poem, usingBackup, onSelect, onPlay, onPuzzle, onBack, level, setLevel }:
   Props & { level: Level; setLevel: (level: Level) => void }) {
   const [round, setRound] = useState(0);
   const [phase, setPhase] = useState<Phase>('ready');
+  const [picking, setPicking] = useState(false);
   const [paused, setPaused] = useState(false);
   const sequence = useRef(0);
   const beforeFull = useRef<Phase>('ready');
@@ -155,11 +158,16 @@ function RelayPoem({ poem, usingBackup, onSelect, onPlay, onBack, level, setLeve
     : phase === 'answer' ? '一起读' : '听一听';
 
   return <section className="picture-relay" aria-label="看图接诗" data-phase={phase} data-round={round}>
-    <header className="relay-top">
+    <header className="relay-top" inert={paused}>
       <button type="button" className="relay-icon" aria-label="返回选诗" onClick={onBack}><ArrowLeft /></button>
       <nav aria-label="切换古诗">
         <button type="button" className="relay-icon" aria-label="上一首" onClick={() => stepPoem(-1)}><ChevronLeft /></button>
-        <div data-heading={phase === 'full' && current < 0}><h1>{poem.title}</h1><small>{poem.dynastyAuthor}{usingBackup && ' · 备用朗读'}</small></div>
+        <button type="button" className="relay-pick" aria-label="看图选诗" onClick={() => {
+          cancel();
+          if (phase === 'full') setPhase(beforeFull.current);
+          if (playing) setPhase('turn');
+          setPicking(true);
+        }}><div data-heading={phase === 'full' && current < 0}><h1>{poem.title}</h1><small>{poem.dynastyAuthor}{usingBackup && ' · 备用朗读'}</small></div><LayoutGrid size={17} /></button>
         <button type="button" className="relay-icon" aria-label="下一首" onClick={() => stepPoem(1)}><ChevronRight /></button>
       </nav>
       <button type="button" className="relay-icon" style={{ visibility: finalRound && phase === 'next' ? 'hidden' : 'visible' }}
@@ -168,7 +176,7 @@ function RelayPoem({ poem, usingBackup, onSelect, onPlay, onBack, level, setLeve
         {phase === 'full' && !paused ? <Square /> : <Play />}
       </button>
     </header>
-    <div className="relay-body">
+    <div className="relay-body" inert={paused}>
       <div className="relay-picture" data-poem={poem.id} style={{ backgroundImage: `url("${coverUrl(poem.id)}")` }}>
         {!whole && <div className="relay-lead" aria-label="上句">
           {lead.map((verse, i) => <div key={verse.start} data-cued={current === first + i}>
@@ -192,8 +200,9 @@ function RelayPoem({ poem, usingBackup, onSelect, onPlay, onBack, level, setLeve
             {verses.map((verse, i) => <span key={verse.start} data-active={current === i}
               aria-current={current === i ? 'true' : undefined}>{verse.text}</span>)}
           </div>
-          <div className="relay-controls">
+          <div className="relay-controls relay-finish">
             <button type="button" className="relay-secondary" onClick={onPlay}><Hand />去玩诗画</button>
+            <button type="button" onClick={onPuzzle}>拼诗挑战</button>
             <button type="button" className="relay-primary" onClick={() => void cue(0)}><RotateCcw />再接一遍</button>
           </div>
         </> : <>
@@ -215,9 +224,11 @@ function RelayPoem({ poem, usingBackup, onSelect, onPlay, onBack, level, setLeve
             {phase === 'ready'
               ? <button type="button" className="relay-primary" aria-label="一起开始" onClick={() => void cue(0, true)}><Play />一起开始</button>
               : <>
-                <button type="button" className="relay-secondary" onClick={() => void cue(round)} disabled={playing}>
+                {playing ? <button type="button" onClick={() => { cancel(); setPhase(phase === 'answer' ? 'next' : 'turn'); }}>
+                  <SkipForward />{phase === 'answer' ? '读好啦' : '我来接'}</button>
+                  : <button type="button" className="relay-secondary" onClick={() => void cue(round)}>
                   {muted ? <RotateCcw /> : <Ear />}{muted ? '再看一遍' : '再听一遍'}
-                </button>
+                </button>}
                 {phase === 'next' ? <button type="button" className="relay-primary"
                   onClick={() => finalRound ? void hearAll() : void cue(round + 1)}>
                   <ArrowRight />{finalRound ? muted ? '看全诗' : '听全诗' : '下一轮'}
@@ -232,6 +243,8 @@ function RelayPoem({ poem, usingBackup, onSelect, onPlay, onBack, level, setLeve
         </>}
       </div>
     </div>
+    {picking && <PoemPicker current={poem.id} onClose={() => setPicking(false)}
+      onSelect={id => { setPicking(false); if (id !== poem.id) onSelect(id); }} />}
     {paused && <div className="relay-paused">
       <button type="button" className="relay-primary" onClick={resume}><Play />
         {phase === 'full' ? muted ? '从头看全诗' : '从头听全诗' : '接着玩'}</button>

@@ -22,6 +22,7 @@ export interface ReadingClip {
   start: number;
   end: number;
   localFile?: Blob;
+  rate?: number;
 }
 
 export interface PoemLine {
@@ -82,7 +83,19 @@ export interface EyeCareSettings {
   spokenQuizzes: boolean;
 }
 
+export type PuzzleLevel = 'word' | 'line';
+export interface PuzzleProgress {
+  level: PuzzleLevel;
+  next: number;
+  help: number[];
+  rounds: number;
+  reviewOn: number;
+  interval: number;
+}
+
 export interface ProgressState {
+  bookmarks: Partial<Record<PoemId, { step: number; time: number }>>;
+  puzzles: Partial<Record<PoemId, PuzzleProgress>>;
   completedPoems: PoemId[];
   unlockedStickers: StickerId[];
   placedStickers: PlacedSticker[];
@@ -99,7 +112,7 @@ export interface PoemSceneProps {
   replaySignal: number;
 }
 
-export type PlayMode = 'explore' | 'theater' | 'studio';
+export type PlayMode = 'explore' | 'theater' | 'studio' | 'puzzle';
 
 export type AppScreen =
   | { kind: 'home' }

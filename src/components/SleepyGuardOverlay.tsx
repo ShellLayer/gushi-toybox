@@ -2,10 +2,11 @@ import React from 'react';
 import { Lock } from 'lucide-react';
 
 interface SleepyGuardOverlayProps {
+  preview?: boolean;
   onRequestExtend: () => void;
 }
 
-export const SleepyGuardOverlay: React.FC<SleepyGuardOverlayProps> = ({ onRequestExtend }) => {
+export const SleepyGuardOverlay: React.FC<SleepyGuardOverlayProps> = ({ onRequestExtend, preview }) => {
   return (
     <div
       className="rest-screen" role="dialog" aria-modal="true" aria-label="护眼休息"
@@ -40,7 +41,7 @@ export const SleepyGuardOverlay: React.FC<SleepyGuardOverlayProps> = ({ onReques
         }}
       >
         <Lock size={16} />
-        <span>家长延时</span>
+        <span>{preview ? '结束预览' : '家长延时'}</span>
       </button>
 
       <svg width="340" height="240" viewBox="0 0 340 240" aria-hidden="true">

@@ -24,7 +24,8 @@ export function Explore(props: PlayProps) {
   const [hint, setHint] = useState(false);
   const [light, setLight] = useState(false);
   const gesture = useRef<number | null>(null);
-  const next = ids.findIndex((_, i) => !found.includes(i));
+  const [seeking, setSeeking] = useState(0);
+  const next = found.includes(seeking) ? ids.findIndex((_, i) => !found.includes(i)) : seeking;
   const complete = next === -1;
   const showing = selected >= 0 && (audio.active >= 0 || complete || (muted && !hint));
   const target = showing ? selected : next;
@@ -52,7 +53,7 @@ export function Explore(props: PlayProps) {
   }
 
   function discover(index: number) {
-    if (review || paused || audio.active >= 0) return;
+    if (review || paused || (audio.active >= 0 && index === selected)) return;
     const fresh = !found.includes(index);
     setSelected(index);
     setHint(false);
@@ -90,7 +91,7 @@ export function Explore(props: PlayProps) {
     else if (!complete && audio.active < 0) { setHint(true); void play([clue(next)]); }
   }
   function reset() {
-    setFound([]); setSelected(-1); setHint(false);
+    setFound([]); setSeeking(0); setSelected(-1); setHint(false);
     void play([clue(0)]);
   }
 
@@ -163,9 +164,12 @@ export function Explore(props: PlayProps) {
           {!muted && <Volume2 />}
         </button>
         <div className="explore-collection" data-long={ids.length > 4}>
-          {ids.map((id, i) => <button type="button" key={id} aria-label={'看看' + STICKERS[id].name}
+          {ids.map((id, i) => <button type="button" key={id} aria-label={(found.includes(i) ? '看看' : '线索，找一找') + STICKERS[id].name}
             data-seen={found.includes(i)} data-current={target === i}
-            onClick={() => discover(i)}><StickerArt stickerId={id} size={72} /></button>)}
+            onClick={() => {
+              if (found.includes(i)) discover(i);
+              else { setSeeking(i); setHint(true); void play([clue(i), 'explore_hint']); }
+            }}><StickerArt stickerId={id} size={72} /></button>)}
         </div>
         <div className="explore-actions">
           {complete ? <>

@@ -16,7 +16,7 @@ export interface PlayProps {
   onBack: () => void;
 }
 
-const names = { explore: '诗境探索', theater: '亲子小剧场', studio: '自由贴画' };
+const names = { puzzle: '拼诗挑战', explore: '诗境探索', theater: '亲子小剧场', studio: '自由贴画' };
 
 export function PoemPicker({ onSelect, onClose, current, paper = false }: {
   onSelect: (id: PoemId) => void; onClose: () => void; current: PoemId; paper?: boolean;
@@ -32,12 +32,12 @@ export function PoemPicker({ onSelect, onClose, current, paper = false }: {
     onClick={e => { if (e.target === ref.current) onClose(); }}>
     <div>
       <header><b>{paper ? '选一张画纸' : '选一首诗'}</b>
-        <button type="button" className="play-circle" aria-label="关闭选画" onClick={onClose}><X /></button>
+        <button type="button" className="play-circle" aria-label={paper ? '关闭选画' : '关闭选诗'} onClick={onClose}><X /></button>
       </header>
       <div className="play-choices">{POEM_LIST.map(item => <button key={item.id} type="button"
         aria-label={`${paper ? '画纸' : '选择'}《${item.title}》`} aria-pressed={item.id === current}
         onClick={() => onSelect(item.id)}>
-        <img src={paper ? `${import.meta.env.BASE_URL}art/${item.id}.webp` : coverUrl(item.id)} alt="" />
+        <img loading="lazy" src={paper ? `${import.meta.env.BASE_URL}art/${item.id}.webp` : coverUrl(item.id)} alt="" />
         {item.title}
       </button>)}</div>
     </div>
@@ -106,6 +106,7 @@ export function PlayShell({ mode, audio, poem, onBack, onPlay, children, onResum
             audio.stop(); onAgain();
           }}><RotateCcw />{againLabel}</button> :
             <button className="play-solid" type="button" onClick={audio.stop}><ArrowLeft />接着玩</button>}
+          {mode !== 'puzzle' && <button type="button" onClick={() => onPlay('puzzle', poem.id)}>拼诗挑战</button>}
           <button type="button" onClick={() => onPlay(other, poem.id)}><PlayArt name={other} />{names[other]}</button>
         </div>
       </div>

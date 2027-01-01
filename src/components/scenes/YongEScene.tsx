@@ -29,10 +29,10 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const particlesRef = useRef<ParticleCanvasHandle | null>(null);
 
-  const [reedsFound, setReedsFound] = useState<[boolean, boolean, boolean]>([false, false, false]);
+  const [reedsFound, setReedsFound] = useState<[boolean, boolean, boolean]>([currentStep > 0, currentStep > 0, currentStep > 0]);
   const [singing, setSinging] = useState(false);
   const [noteBubbles, setNoteBubbles] = useState<NoteBubble[]>([]);
-  const [floatProgress, setFloatProgress] = useState(0); // 0..180
+  const [floatProgress, setFloatProgress] = useState(currentStep > 2 ? 180 : 0); // 0..180
   const [paddleCount, setPaddleCount] = useState(0); // 0..3
   const [cloudBounce, setCloudBounce] = useState<number | null>(null);
   const [idleVisible, setIdleVisible] = useState(false);
@@ -277,7 +277,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
     const target = reedCoords[firstMissing >= 0 ? firstMissing : 0];
     hintPos = { x: target.x, y: target.y, mode: 'tap' };
   } else if (currentStep === 1) {
-    hintPos = { x: 455, y: 340, mode: inClassroom ? 'tap' : 'swipeUp' };
+    hintPos = { x: 446, y: 318, mode: inClassroom ? 'tap' : 'swipeUp' };
   } else if (currentStep === 2) {
     hintPos = { x: 500, y: 515, mode: inClassroom ? 'tap' : 'swipeX' };
   } else if (currentStep === 3) {
@@ -378,7 +378,7 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
             {/* Water shadow ring */}
             <ellipse cx="0" cy="40" rx="68" ry="16" fill="#FFFDF7" opacity="0.42" />
 
-            <g pointerEvents="none" transform={`scale(-1 1) rotate(${singing ? -6 : paddleCount % 2 ? 3 : 0})`}>
+            <g pointerEvents="none" transform={`scale(${currentStep === 1 ? '-1.5 1.5' : '-1 1'}) rotate(${singing ? -6 : paddleCount % 2 ? 3 : 0})`}>
               <PaintedMotif id="goose" x={-88} y={-104} width={176} height={185} />
             </g>
 
@@ -419,13 +419,13 @@ export const YongEScene: React.FC<PoemSceneProps> = ({
               onPointerUp={handleNeckPointerUp}
               onPointerCancel={() => { neckStartRef.current = null; }}
             >
-              <circle cx="-30" cy="-42" r="74" fill="transparent" />
+              <circle cx="-39" cy="-54" r="99" fill="transparent" />
               {currentStep === 1 && !singing && (
                 <ellipse
-                  cx="-28"
-                  cy="-42"
-                  rx="42"
-                  ry="54"
+                  cx="-42"
+                  cy="-63"
+                  rx="59"
+                  ry="78"
                   fill="none"
                   stroke="#a87633"
                   strokeWidth="4"

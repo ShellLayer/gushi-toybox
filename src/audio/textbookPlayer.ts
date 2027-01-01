@@ -39,6 +39,10 @@ class TextbookPlayer {
   private finish: (() => void) | null = null;
   private localAttempt: AbortController | null = null;
 
+  setRate(rate: number) {
+    if (this.audio) this.audio.playbackRate = rate;
+  }
+
   stop(): void {
     this.localAttempt?.abort();
     this.localAttempt = null;
@@ -57,7 +61,7 @@ class TextbookPlayer {
     return this.playMedia(clip, onTime).then(result => {
       if (attempt.signal.aborted) return { status: 'stopped' } as const;
       if (result.status !== 'failed') return result;
-      return playDecodedRecording(ctx, file, { ...clip, start: result.position }, attempt.signal, onTime);
+      return playDecodedRecording(ctx, file, { ...clip, start: result.position }, attempt.signal, onTime, clip.rate);
     }).finally(() => { if (this.localAttempt === attempt) this.localAttempt = null; });
   }
 
@@ -129,6 +133,8 @@ class TextbookPlayer {
 
       function startPlayback() {
         if (signal.aborted) return;
+        audio.defaultPlaybackRate = clip.rate ?? 1;
+        audio.playbackRate = clip.rate ?? 1;
         seekToVerse();
         void audio.play().catch((error: DOMException) => {
           if (error.name === 'NotAllowedError') fail('blocked');
@@ -143,6 +149,7 @@ class TextbookPlayer {
       audio.addEventListener('seeked', trackPosition, events);
       audio.addEventListener('timeupdate', trackPosition, events);
       audio.addEventListener('playing', trackPosition, events);
+      audio.addEventListener('ratechange', trackPosition, events);
       audio.addEventListener('error', () => fail(audio.error?.code === MediaError.MEDIA_ERR_NETWORK ? 'network' : 'media'), events);
       audio.addEventListener('ended', () => {
         if (!Number.isFinite(clip.end) || audio.currentTime >= clip.end - 0.1) finish({ status: 'ended' });

@@ -35,13 +35,13 @@ export const JiangNanScene: React.FC<PoemSceneProps> = ({
   const poem = POEMS.jiangnan;
   const particlesRef = useRef<ParticleCanvasHandle | null>(null);
 
-  const [curledOpened, setCurledOpened] = useState<[boolean, boolean, boolean]>([false, false, false]);
+  const [curledOpened, setCurledOpened] = useState<[boolean, boolean, boolean]>([currentStep > 0, currentStep > 0, currentStep > 0]);
   const [fishSwimming, setFishSwimming] = useState(false);
   const [foundFish, setFoundFish] = useState<Record<DirKey, boolean>>({
-    east: false,
-    west: false,
-    south: false,
-    north: false,
+    east: currentStep > 2,
+    west: currentStep > 3,
+    south: currentStep > 4,
+    north: currentStep > 5,
   });
   const [idleVisible, setIdleVisible] = useState(false);
 
